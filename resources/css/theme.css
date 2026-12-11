@@ -1,0 +1,159 @@
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+
+  /* Token semantik: komponen memakai NADA, bukan nama warna.
+     positive = uang masuk / lunas / stok aman
+     negative = kurang bayar / habis / aksi destruktif
+     caution  = menipis / jatuh tempo / perlu perhatian
+     info     = netral-biru
+     neutral  = arsip / tidak aktif */
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-positive-50: #ecfdf5;
+  --color-positive-600: #059669;
+  --color-positive-700: #047857;
+  --color-negative-50: #fff1f2;
+  --color-negative-600: #e11d48;
+  --color-negative-700: #be123c;
+  --color-caution-50: #fffbeb;
+  --color-caution-600: #d97706;
+  --color-caution-800: #92400e;
+  --color-info-50: #eff6ff;
+  --color-info-600: #2563eb;
+  --color-info-700: #1d4ed8;
+  --color-neutral-50: #f8fafc;
+  --color-neutral-500: #64748b;
+  --color-neutral-700: #334155;
+
+  /* Lantai ukuran teks: 11px. Teks lebih kecil dari ini (text-[10px],
+     text-[9px]) sulit dibaca di ponsel. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+  /* Target sentuh minimum (WCAG 2.5.5): 44px. Kelas: h-touch, min-h-touch. */
+  --spacing-touch: 2.75rem;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2rem;
+  --radius-4xl: 2.5rem;
+  --shadow-card: var(--sh-card);
+  --shadow-dropdown: var(--sh-dropdown);
+  --shadow-modal: var(--sh-modal);
+}
+
+:root {
+  /* Warna merek: oranye-merah sesuai PRD (topik kebab). */
+  --primary: #ea580c;
+  --primary-hover: #c2410c;
+  --primary-foreground: #ffffff;
+  --primary-soft: #fff4ed;
+  --primary-ring: rgb(234 88 12 / .18);
+  --accent: #f97316;
+  --success: #059669;
+  --danger: #e11d48;
+  --warning: #d97706;
+  --info: #0284c7;
+
+  /* Nada semantik.
+   *
+   * PENTING: nilai-nilai ini WAJIB ada di sini, bukan hanya di blok
+   * `@theme`. Blok `@theme` hanya mendaftarkan utilitas Tailwind
+   * (`bg-positive-50`) — ia tidak menerbitkan custom property
+   * `--positive-50` ke `:root`. Pemanggil `var(--positive-50)` dari CSS
+   * biasa karena itu selalu `undefined`, dan seluruh aturan yang memakainya
+   * (badge, kartu KPI, alert, tombol) diam-diam jadi tidak berlaku:
+   * background transparan, teks war warna induk. */
+  --positive-50: #ecfdf5;
+  --positive-600: #059669;
+  --positive-700: #047857;
+  --negative-50: #fff1f2;
+  --negative-600: #e11d48;
+  --negative-700: #be123c;
+  --caution-50: #fffbeb;
+  --caution-600: #d97706;
+  --caution-800: #92400e;
+  --info-50: #eff6ff;
+  --info-600: #2563eb;
+  --info-700: #1d4ed8;
+
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  /* Teks. fg-subtle (#64748b, slate-500) adalah warna TERTERANG yang boleh
+     dipakai untuk teks di atas putih: 4.76:1. slate-400 (#94a3b8, 2.56:1)
+     hanya untuk ikon dekoratif dan placeholder. */
+  --fg: #0f172a;
+  --fg-muted: #475569;
+  --fg-subtle: #64748b;
+
+  /* Token yang dibaca pos.css. Dipisah dari warna di atas supaya pos.css
+     tidak pernah menyentuh hex — mengganti tema cukup di blok ini. */
+  --pos-bg: #f1f5f9;
+  --pos-muted: #f8fafc;
+  --pos-border: #e2e8f0;
+  --pos-border-subtle: #eef2f6;
+  --pos-border-strong: #cbd5e1;
+  --pos-sidebar-w: 252px;
+  --pos-sidebar-bg: #ffffff;
+  --pos-sidebar-footer: #fbfcfe;
+  --pos-sidebar-border: #e2e8f0;
+  --pos-nav-fg: #475569;
+  --pos-nav-hover: #f1f5f9;
+  --pos-radius: 10px;
+  --pos-radius-sm: 7px;
+  --pos-radius-lg: 14px;
+  --pos-font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  --sh-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px -1px rgb(15 23 42 / 0.06);
+  --sh-dropdown: 0 10px 25px -5px rgb(15 23 42 / 0.12), 0 8px 10px -6px rgb(15 23 42 / 0.04);
+  --sh-modal: 0 25px 50px -12px rgb(15 23 42 / 0.25);
+  --pos-shadow-sm: var(--sh-card);
+  --pos-shadow-lg: var(--sh-dropdown);
+
+  color-scheme: light;
+}
+
+html {
+  font-family: var(--font-sans);
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--pos-bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cincin fokus global — satu gaya, bukan satu per komponen. */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 3px;
+}

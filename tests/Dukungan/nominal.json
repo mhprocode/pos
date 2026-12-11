@@ -1,0 +1,29 @@
+{
+  "_catatan": [
+    "Kontrak bersama antara Controller::cleanNumber() (PHP) dan parseNominal() (JS).",
+    "Satu file ini dibaca kedua tes: NominalKontrakTest.php dan format.test.mjs.",
+    "Kalau salah satu sisi berubah aturan tanpa sisi lain, salah satu tes harus gagal.",
+    "Isian yang BUKAN angka ('seratus ribu') sengaja tidak ada di sini: PHP",
+    "mengembalikan string aslinya supaya validasi yang menolak, sedangkan JS",
+    "mengembalikan null. Keduanya sama-sama berarti 'tolak', tapi nilainya beda."
+  ],
+  "kasus": [
+    { "masuk": "150000", "keluar": 150000 },
+    { "masuk": "150.000", "keluar": 150000 },
+    { "masuk": "1.500.000", "keluar": 1500000 },
+    { "masuk": "1.234.567,89", "keluar": 1234567.89 },
+    { "masuk": "150000.50", "keluar": 150000.5 },
+    { "masuk": "150000,50", "keluar": 150000.5 },
+    { "masuk": "1,500.50", "keluar": 1500.5 },
+    { "masuk": "1.500,50", "keluar": 1500.5 },
+    { "masuk": "Rp 150.000", "keluar": 150000 },
+    { "masuk": "Rp1500000", "keluar": 1500000 },
+    { "masuk": "Rp 1.500.000,50", "keluar": 1500000.5 },
+    { "masuk": "-Rp 5.000", "keluar": -5000 },
+    { "masuk": "0,50", "keluar": 0.5 },
+    { "masuk": "0", "keluar": 0 },
+    { "masuk": "1.000.000.000,99", "keluar": 1000000000.99 },
+    { "masuk": "", "keluar": null },
+    { "masuk": "   ", "keluar": null }
+  ]
+}

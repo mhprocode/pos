@@ -1,0 +1,1523 @@
+/*
+ * Halaman depan publik Kebab Bang Amir (menu, harga, outlet, jam buka).
+ *
+ * Halaman ini tidak memakai satu pun utilitas Tailwind: gayanya tinggal di
+ * berkas ini, persis seperti pos.css milik admin — satu berkas komponen per
+ * permukaan. Auto-deteksi sumber Tailwind dimatikan (`source(none)`) supaya
+ * CSS halaman pelanggan tidak ikut membawa ratusan utilitas layout admin;
+ * utilitas yang benar-benar dipakai view tetap dihasilkan lewat @source.
+ *
+ * Warnanya satu arah: putih terang. Tidak ada bidang gelap, tidak ada mode
+ * gelap, tidak ada warna yang hanya enak dilihat di layar gelap. Yang
+ * membedakan bagian-bagiannya bukan gelap-terang, melainkan nada: putih
+ * bersih untuk hero dan outlet, krem sangat tipis untuk papan menu, dan satu
+ * pita oranye tipis sebagai pemisah.
+ *
+ * Bahasa visualnya tetap diambil dari benda nyata: papan nama, struk, dan
+ * bara arang — bukan dari gradient ungu, kaca buram, atau kartu bershadow
+ * bertumpuk seperti halaman template.
+ */
+@import '@fontsource/plus-jakarta-sans/400.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
+@import '@fontsource/plus-jakarta-sans/700.css';
+@import '@fontsource/plus-jakarta-sans/800.css';
+@import '@fontsource-variable/big-shoulders-display';
+@import 'tailwindcss' source(none);
+@import './theme.css';
+
+@source '../views/landing/**/*.blade.php';
+@source '../views/components/landing/**/*.blade.php';
+
+/* =====================================================================
+ * 1. TOKEN HALAMAN
+ * ===================================================================== */
+
+.lp-body {
+  /* Warna lokal halaman publik. Token global (--primary, --positive-*)
+     tetap dipakai supaya warna merek di sini sama dengan POS web dan
+     aplikasi Android — yang diganti hanya nuansa bidangnya. */
+  --lp-kertas: #ffffff;
+  --lp-kertas-2: #fdfaf4;
+  --lp-kertas-3: #fbf7f0;
+  --lp-ink: #1c1917;
+  --lp-ink-2: #57534e;
+  --lp-garis: #ece4d8;
+  --lp-garis-kuat: #d9cdb8;
+  --lp-api: #ea580c;
+  /* Oranye yang membawa teks. --lp-api polos (#ea580c) hanya 3,6:1 terhadap
+     putih — cukup untuk garis dan logo, tidak cukup untuk huruf. Yang dipakai
+     di teks: rasio >= 4,5:1. */
+  --lp-api-teks: #c2410c;
+  --lp-api-lembut: #fff1e7;
+  --lp-hijau: #047857;
+  --lp-hijau-latar: #ecfdf5;
+  --lp-mera: #be123c;
+  --lp-mera-latar: #fff1f2;
+  --lp-judul: 'Big Shoulders Display Variable', 'Haettenschweiler', 'Arial Narrow', sans-serif;
+
+  margin: 0;
+  background: var(--lp-kertas);
+  color: var(--lp-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.lp-body ::selection {
+  background: var(--lp-api-teks);
+  color: #fff;
+}
+
+.lp-bungkus {
+  width: min(100% - 2.5rem, 68rem);
+  margin-inline: auto;
+}
+
+.lp-skip {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  padding: 0.5rem 0.85rem;
+  background: var(--lp-api-teks);
+  color: #fff;
+  border-radius: 0 0 8px 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.lp-skip:focus {
+  left: 0;
+  top: 0;
+  z-index: 30;
+}
+
+:where(a, button, input):focus-visible {
+  outline: 2px solid var(--lp-api-teks);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* =====================================================================
+ * 2. HEADER
+ * ===================================================================== */
+
+.lp-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--lp-kertas);
+  border-bottom: 1px solid var(--lp-garis);
+}
+
+.lp-header-dalam {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.85rem;
+}
+
+.lp-merek {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+}
+
+/* Logo resmi adalah berkas gambar, bukan SVG currentColor: jadi yang bisa
+ * diatur di sini hanya ukuran dan sudutnya. */
+.lp-merek-logo {
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 9px;
+  object-fit: cover;
+}
+
+.lp-merek-nama {
+  color: var(--lp-ink);
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  /* Nama merek tidak boleh patah: di 390 px ia pernah terpotong jadi tiga
+     baris hanya karena navigasi memperebutkan ruang. */
+  white-space: nowrap;
+}
+
+.lp-nav {
+  display: flex;
+  align-items: center;
+  gap: 1.35rem;
+  font-size: 0.9rem;
+}
+
+.lp-nav a {
+  position: relative;
+  padding-block: 0.2rem;
+  color: var(--lp-ink-2);
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.lp-nav a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background: var(--lp-api);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.18s ease;
+}
+
+.lp-nav a:hover {
+  color: var(--lp-api-teks);
+}
+
+.lp-nav a:hover::after {
+  transform: scaleX(1);
+}
+
+.lp-nav-masuk {
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--lp-garis-kuat);
+  border-radius: 999px;
+  color: var(--lp-ink) !important;
+}
+
+.lp-nav-masuk::after {
+  display: none;
+}
+
+.lp-nav-masuk:hover {
+  border-color: var(--lp-api);
+  color: var(--lp-api-teks) !important;
+}
+
+/* Di bawah 30 rem, nama merek + tiga tautan tidak muat dalam satu baris,
+ * dan membiarkan meluap lebih buruk daripada menyembunyikan tautannya:
+ * halaman ini tetap punya jalan ke menu dan outlet lewat tombol hero. */
+@media (max-width: 30rem) {
+  .lp-nav a:not(.lp-nav-masuk) {
+    display: none;
+  }
+}
+
+/* =====================================================================
+ * 3. HERO — putih bersih dengan titik halftone
+ * ===================================================================== */
+
+.lp-hero {
+  position: relative;
+  overflow: hidden;
+  padding-block: clamp(3rem, 8vw, 5.5rem) clamp(3.5rem, 9vw, 6rem);
+  background: var(--lp-kertas);
+}
+
+/* Tekstur titik: dua lapis radial-gradient supaya polanya setengah bergeser
+ * (bukan gambar). Di atas putih titiknya harus sangat tipis — kalau tidak,
+ * seluruh hero jadi keruh dan tidak lagi terlihat "putih terang". Mask
+ * menyisakan titik hanya di sisi kanan, tempat ilustrasinya berdiri. */
+.lp-hero-latar {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgb(120 90 60 / 0.07) 1px, transparent 0),
+    radial-gradient(circle at 1px 1px, rgb(251 146 60 / 0.16) 1px, transparent 0);
+  background-size: 22px 22px, 22px 22px;
+  background-position: 0 0, 11px 11px;
+  -webkit-mask-image: linear-gradient(100deg, transparent 24%, #000 78%);
+  mask-image: linear-gradient(100deg, transparent 24%, #000 78%);
+  pointer-events: none;
+}
+
+.lp-hero-dalam {
+  position: relative;
+  display: grid;
+  gap: clamp(2rem, 5vw, 3.5rem);
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 60rem) {
+  .lp-hero-dalam {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.85fr);
+  }
+}
+
+.lp-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--lp-api-teks);
+}
+
+.lp-kicker::before {
+  content: '';
+  width: 1.75rem;
+  height: 2px;
+  background: currentColor;
+}
+
+/* Di atas krem papan menu oranye teksnya perlu satu tingkat lebih gelap. */
+.lp-kicker--gelap {
+  color: #9a3412;
+}
+
+.lp-judul {
+  margin: 1.1rem 0 0;
+  font-family: var(--lp-judul);
+  font-size: clamp(3.6rem, 15vw, 8.5rem);
+  font-weight: 800;
+  line-height: 0.82;
+  letter-spacing: -0.015em;
+  text-transform: uppercase;
+  color: var(--lp-ink);
+  text-wrap: balance;
+}
+
+.lp-judul-baris {
+  display: block;
+}
+
+/* Baris kedua tidak diisi oranye pekat — itu akan jadi spanduk. Dipakai
+ * garis stroke supaya bentuk hurufnya tetap terbaca tanpa menambah blok
+ * warna besar di halaman yang memang harus tetap putih. */
+.lp-judul-baris--aksen {
+  color: transparent;
+  -webkit-text-stroke: 2.5px var(--lp-api);
+  paint-order: stroke fill;
+}
+
+@media (max-width: 30rem) {
+  .lp-judul-baris--aksen {
+    -webkit-text-stroke-width: 1.5px;
+  }
+}
+
+.lp-lead {
+  max-width: 32rem;
+  margin: 1.6rem 0 0;
+  font-size: clamp(1rem, 1.4vw, 1.15rem);
+  line-height: 1.65;
+  color: var(--lp-ink-2);
+  text-wrap: pretty;
+}
+
+.lp-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.lp-tombol {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.4rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.lp-tombol--isi {
+  background: var(--lp-api-teks);
+  color: #fff;
+}
+
+.lp-tombol--isi:hover {
+  background: #9a3412;
+  transform: translateY(-2px);
+}
+
+.lp-tombol--garis {
+  border-color: var(--lp-garis-kuat);
+  color: var(--lp-ink);
+}
+
+.lp-tombol--garis:hover {
+  border-color: var(--lp-api);
+  color: var(--lp-api-teks);
+  transform: translateY(-2px);
+}
+
+.lp-fakta {
+  display: grid;
+  gap: 1.1rem 2rem;
+  margin: clamp(2.5rem, 5vw, 3.5rem) 0 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--lp-garis);
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
+.lp-fakta dt {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lp-ink-2);
+}
+
+.lp-fakta dd {
+  margin: 0.2rem 0 0;
+  font-family: var(--lp-judul);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--lp-ink);
+}
+
+/* --- Ilustrasi + tiket ------------------------------------------------ */
+
+.lp-hero-art {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+
+.lp-tusuk {
+  width: min(100%, 22rem);
+  height: auto;
+}
+
+/* Di layar pendek, ilustrasi dibuat lebih kecil supaya hero tidak memakan
+   dua layar penuh sebelum menu kelihatan. */
+@media (max-width: 47.99rem) {
+  .lp-tusuk {
+    width: min(100%, 17rem);
+  }
+}
+
+.lp-art-sisi {
+  position: absolute;
+  top: 50%;
+  left: -0.4rem;
+  margin: 0;
+  transform: translateY(-50%) rotate(180deg);
+  writing-mode: vertical-rl;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: #a89880;
+  white-space: nowrap;
+}
+
+@media (max-width: 47.99rem) {
+  .lp-art-sisi {
+    display: none;
+  }
+}
+
+/* Tiket kertas. Di atas putih, ticket ini butuh garis tepi supaya tetap
+ * terbaca sebagai benda — tanpa shadow tebal dan tanpa bidang gelap. */
+.lp-tiket {
+  position: absolute;
+  right: 0;
+  bottom: 4%;
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0.75rem 1.15rem;
+  background: var(--lp-kertas);
+  color: var(--lp-ink);
+  border: 1px solid var(--lp-garis-kuat);
+  border-radius: 4px;
+  box-shadow: 0 18px 30px -18px rgb(28 25 23 / 0.45);
+  transform: rotate(-4deg);
+}
+
+.lp-tiket-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--lp-ink-2);
+}
+
+.lp-tiket-nilai {
+  font-family: var(--lp-judul);
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--lp-api-teks);
+}
+
+@media (max-width: 30rem) {
+  .lp-tiket {
+    right: 50%;
+    bottom: -0.5rem;
+    transform: translateX(50%) rotate(-3deg);
+  }
+}
+
+/* =====================================================================
+ * 4. PITA OUTLET — satu-satunya bidang oranye penuh di halaman
+ * ===================================================================== */
+
+.lp-pita {
+  background: var(--lp-api-teks);
+  color: #fff;
+}
+
+.lp-pita-dalam {
+  display: flex;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  padding-block: 0.8rem;
+}
+
+.lp-pita-judul {
+  flex: none;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.lp-pita-daftar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-pita-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.lp-pita-item::after {
+  content: '→';
+  margin-left: 0.15rem;
+  transition: transform 0.15s ease;
+}
+
+.lp-pita-item:hover::after {
+  transform: translateX(3px);
+}
+
+.lp-pita-status {
+  padding: 0.1rem 0.45rem;
+  border: 1px solid rgb(255 255 255 / 0.5);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+/* =====================================================================
+ * 5. SEKSI
+ * ===================================================================== */
+
+.lp-seksi {
+  padding-block: clamp(3rem, 8vw, 5rem);
+}
+
+/* Papan menu: krem sangat tipis supaya garis harga dan titik pemisah tetap
+   kelihatan, tapi bidangnya masih terang — bukan abu-abu. */
+.lp-seksi--menu {
+  background: var(--lp-kertas-3);
+}
+
+.lp-seksi--outlet {
+  background: var(--lp-kertas);
+}
+
+.lp-seksi-kepala {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 38rem;
+  margin-bottom: 2.25rem;
+}
+
+.lp-seksi-judul {
+  margin: 0;
+  font-family: var(--lp-judul);
+  font-size: clamp(2.1rem, 6vw, 3.1rem);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: var(--lp-ink);
+}
+
+.lp-seksi-catatan {
+  margin: 0;
+  max-width: 34rem;
+  color: var(--lp-ink-2);
+  text-wrap: pretty;
+}
+
+.lp-seksi--menu .lp-seksi-catatan,
+.lp-menu-sisi .lp-seksi-catatan {
+  font-size: 0.92rem;
+}
+
+.lp-kosong {
+  margin: 0;
+  color: var(--lp-ink-2);
+}
+
+/* =====================================================================
+ * 6. PAPAN MENU
+ * ===================================================================== */
+
+.lp-menu-dalam {
+  display: grid;
+  gap: clamp(2rem, 4vw, 3rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 60rem) {
+  .lp-menu-dalam {
+    grid-template-columns: 16rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  /* Sisi ikut turun hanya di halaman panjang; tanpa sticky, elemen ini akan
+   * lepas dari pinggir saat halaman digulir. */
+  .lp-menu-sisi {
+    position: sticky;
+    top: 5rem;
+  }
+}
+
+.lp-menu-sisi .lp-seksi-judul {
+  margin-top: 0.6rem;
+}
+
+/* Aturan ini wajib: [hidden] bawaan browser kalah oleh display:grid di atas,
+ * jadi tanpa baris ini elemen yang disembunyikan tetap kelihatan. */
+.lp-saring[hidden],
+.lp-menu-kosong[hidden] {
+  display: none;
+}
+
+.lp-saring {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--lp-garis-kuat);
+}
+
+.lp-cari-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lp-ink-2);
+}
+
+.lp-cari {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  background: var(--lp-kertas);
+  border: 1px solid var(--lp-garis-kuat);
+  border-radius: 8px;
+  color: var(--lp-ink);
+  font-family: inherit;
+  font-size: 0.95rem;
+}
+
+.lp-kategori {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.lp-kategori-tombol {
+  padding: 0.35rem 0.7rem;
+  background: var(--lp-kertas);
+  border: 1px solid var(--lp-garis-kuat);
+  border-radius: 999px;
+  color: var(--lp-ink);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.lp-kategori-tombol:hover {
+  border-color: var(--lp-api);
+  color: var(--lp-api-teks);
+}
+
+/* Class ini dirakit dari JS (classList.toggle) saat filter kategori berubah. */
+.lp-kategori-tombol.is-aktif {
+  background: var(--lp-api-teks);
+  border-color: var(--lp-api-teks);
+  color: #fff;
+}
+
+.lp-hasil {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--lp-ink-2);
+}
+
+.lp-cetak {
+  justify-self: start;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px dashed var(--lp-garis-kuat);
+  color: var(--lp-ink);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lp-cetak:hover {
+  border-bottom-color: var(--lp-api);
+  color: var(--lp-api-teks);
+}
+
+.lp-menu-kosong {
+  margin: 1.75rem 0 0;
+  padding: 1rem 1.1rem;
+  border: 1px dashed var(--lp-garis-kuat);
+  border-radius: 8px;
+  color: var(--lp-ink-2);
+  font-size: 0.9rem;
+}
+
+/* --- Blok kategori & baris item -------------------------------------- */
+
+.lp-blok + .lp-blok {
+  margin-top: 2.75rem;
+  padding-top: 2.25rem;
+  border-top: 1px solid var(--lp-garis-kuat);
+}
+
+.lp-blok-nama {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1.1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--lp-ink);
+  font-family: var(--lp-judul);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--lp-ink);
+}
+
+.lp-blok-jumlah {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--lp-ink-2);
+}
+
+.lp-daftar {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-item {
+  display: grid;
+  gap: 0.4rem;
+  padding-block: 0.85rem;
+}
+
+.lp-item + .lp-item {
+  border-top: 1px dotted var(--lp-garis-kuat);
+}
+
+.lp-item-baris {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0;
+  transition: color 0.15s ease;
+}
+
+.lp-item:hover .lp-item-nama {
+  color: var(--lp-api-teks);
+}
+
+.lp-item-nama {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--lp-ink);
+}
+
+/* Foto produk dipasang owner dari backoffice — bukan stok. Kalau tidak ada
+   foto, baris tampil persis seperti dulu; gambar hanya menambah kesehatan. */
+.lp-foto-tombol {
+  position: relative;
+  display: inline-flex;
+  align-self: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 10px;
+  cursor: zoom-in;
+}
+
+.lp-item-foto {
+  display: block;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--lp-garis-kuat);
+  background: var(--lp-kertas);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lp-foto-lensa {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.92);
+  border: 1px solid var(--lp-garis-kuat);
+  color: var(--lp-ink);
+  box-shadow: 0 2px 6px rgb(28 25 23 / 0.2);
+  pointer-events: none;
+  opacity: 0.86;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+}
+
+.lp-foto-lensa svg {
+  width: 11px;
+  height: 11px;
+}
+
+.lp-foto-tombol:hover .lp-item-foto,
+.lp-foto-tombol:focus-visible .lp-item-foto {
+  transform: scale(1.06);
+  border-color: var(--lp-api);
+  box-shadow: 0 10px 18px -12px rgb(194 65 12 / 0.55);
+}
+
+.lp-foto-tombol:hover .lp-foto-lensa,
+.lp-foto-tombol:focus-visible .lp-foto-lensa {
+  opacity: 1;
+  transform: scale(1.08);
+  background: var(--lp-api-teks);
+  border-color: var(--lp-api-teks);
+  color: #fff;
+}
+
+.lp-item-pemisah {
+  flex: 1 1 2rem;
+  min-width: 1rem;
+  border-bottom: 1px dotted var(--lp-garis-kuat);
+  transform: translateY(-0.3em);
+}
+
+.lp-item-harga {
+  font-family: var(--lp-judul);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--lp-api-teks);
+  white-space: nowrap;
+}
+
+.lp-item-opsi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.6rem;
+  margin: 0;
+}
+
+.lp-item-opsi-nama {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lp-ink-2);
+}
+
+.lp-item-opsi-nilai {
+  display: contents;
+}
+
+/* Pilihan & tambahan jadi label terpisah, bukan kalimat panjang yang
+ * membuat mata capek mencarinya. */
+.lp-chip {
+  padding: 0.15rem 0.5rem;
+  background: var(--lp-kertas);
+  border: 1px solid var(--lp-garis-kuat);
+  border-radius: 5px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--lp-ink-2);
+  white-space: nowrap;
+}
+
+/* =====================================================================
+ * 7. OUTLET — kartu putih di atas putih, dibedakan garis dan bayangan tipis
+ * ===================================================================== */
+
+.lp-outlet-daftar {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(17.5rem, 1fr));
+}
+
+.lp-kartu {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.6rem;
+  background: var(--lp-kertas);
+  border: 1px solid var(--lp-garis);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgb(28 25 23 / 0.04), 0 12px 24px -18px rgb(28 25 23 / 0.25);
+}
+
+.lp-kartu-kepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+
+.lp-kartu-nama {
+  margin: 0;
+  font-family: var(--lp-judul);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--lp-ink);
+}
+
+.lp-lampu {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: none;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Titik nyala kecil di depan label — satu-satunya "indikator" di halaman,
+ * jadi bentuknya titik padat, bukan ikon berputar. */
+.lp-lampu::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Nama class dirakit kondisional di Blade (lp-lampu--{{ 'buka'|'tutup' }}).
+ * Warna diambil dari token semantik aplikasi: hijau = buka, merah = tutup. */
+.lp-lampu--buka {
+  color: var(--lp-hijau);
+  background: var(--lp-hijau-latar);
+}
+
+.lp-lampu--tutup {
+  color: var(--lp-mera);
+  background: var(--lp-mera-latar);
+}
+
+.lp-kartu-alamat {
+  margin: 0;
+  color: var(--lp-ink-2);
+  font-size: 0.92rem;
+}
+
+.lp-jam {
+  margin: 0;
+  border-top: 1px solid var(--lp-garis);
+}
+
+.lp-jam-baris {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.4rem;
+  font-size: 0.88rem;
+}
+
+.lp-jam-baris + .lp-jam-baris {
+  border-top: 1px dashed var(--lp-garis);
+}
+
+.lp-jam dt {
+  color: var(--lp-ink-2);
+}
+
+.lp-jam dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--lp-ink);
+}
+
+.lp-kartu-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
+.lp-tautan {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--lp-garis-kuat);
+  border-radius: 999px;
+  color: var(--lp-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.lp-tautan:hover {
+  border-color: var(--lp-api);
+  background: var(--lp-api-lembut);
+  color: var(--lp-api-teks);
+}
+
+.lp-ikon {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+}
+
+/* =====================================================================
+ * 8. CATATAN CARA PESAN + KAKI
+ * ===================================================================== */
+
+.lp-catatan {
+  padding-block: clamp(2.5rem, 6vw, 3.5rem);
+  background: var(--lp-kertas-2);
+  border-block: 1px solid var(--lp-garis);
+}
+
+.lp-catatan-dalam {
+  display: grid;
+  gap: 0.75rem 2.5rem;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 52rem) {
+  .lp-catatan-dalam {
+    grid-template-columns: 18rem minmax(0, 1fr);
+  }
+}
+
+.lp-catatan-judul {
+  margin: 0;
+  padding-left: 1rem;
+  border-left: 3px solid var(--lp-api);
+  font-family: var(--lp-judul);
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--lp-ink);
+}
+
+.lp-catatan p {
+  margin: 0;
+  max-width: 42rem;
+  font-size: 0.98rem;
+  color: var(--lp-ink-2);
+  text-wrap: pretty;
+}
+
+.lp-kaki {
+  padding-block: clamp(2.5rem, 6vw, 3.5rem);
+  background: var(--lp-kertas);
+}
+
+.lp-kaki-dalam {
+  display: grid;
+  gap: 1.75rem;
+}
+
+.lp-kaki-merek {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.lp-kaki-nama {
+  margin: 0;
+  font-family: var(--lp-judul);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--lp-ink);
+}
+
+.lp-kaki-teks {
+  margin: 0;
+  max-width: 30rem;
+  font-size: 0.9rem;
+  color: var(--lp-ink-2);
+}
+
+.lp-kaki-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+}
+
+.lp-kaki-nav a {
+  color: var(--lp-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+.lp-kaki-nav a:hover {
+  border-bottom-color: var(--lp-api);
+  color: var(--lp-api-teks);
+}
+
+.lp-kaki-meta {
+  margin: 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--lp-garis);
+  font-size: 0.8rem;
+  color: var(--lp-ink-2);
+}
+
+@media (min-width: 52rem) {
+  .lp-kaki-dalam {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .lp-kaki-meta {
+    grid-column: 1 / -1;
+  }
+}
+
+/* =====================================================================
+ * 9. LIGHTBOX FOTO PRODUK
+ * ===================================================================== */
+
+.lp-body.lp-modal-buka {
+  overflow: hidden;
+}
+
+.lp-lightbox {
+  width: min(calc(100vw - 2rem), 34rem);
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lp-ink);
+  overflow: visible;
+}
+
+.lp-lightbox::backdrop {
+  background: rgb(28 25 23 / 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.lp-lightbox-kartu {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  max-height: calc(100dvh - 2rem);
+  background: var(--lp-kertas);
+  border: 1px solid var(--lp-garis-kuat);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 28px 60px -18px rgb(28 25 23 / 0.55);
+}
+
+.lp-lightbox-bingkai {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 13.5rem;
+  background: var(--lp-kertas-3);
+  border-bottom: 1px solid var(--lp-garis);
+  overflow: hidden;
+}
+
+.lp-lightbox-gambar {
+  display: block;
+  width: 100%;
+  max-height: min(60dvh, 28rem);
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.lp-lightbox-tutup,
+.lp-lightbox-arah {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--lp-garis-kuat);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.94);
+  color: var(--lp-ink);
+  cursor: pointer;
+  box-shadow: 0 8px 18px -8px rgb(28 25 23 / 0.45);
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.lp-lightbox-tutup {
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 2.35rem;
+  height: 2.35rem;
+}
+
+.lp-lightbox-tutup svg,
+.lp-lightbox-arah svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.lp-lightbox-arah {
+  top: 50%;
+  width: 2.25rem;
+  height: 2.25rem;
+  transform: translateY(-50%);
+}
+
+.lp-lightbox-arah--kiri {
+  left: 0.75rem;
+}
+
+.lp-lightbox-arah--kanan {
+  right: 0.75rem;
+}
+
+.lp-lightbox-tutup:hover {
+  border-color: var(--lp-api);
+  background: var(--lp-api-teks);
+  color: #fff;
+  transform: scale(1.06);
+}
+
+.lp-lightbox-arah:hover {
+  border-color: var(--lp-api);
+  background: var(--lp-api-teks);
+  color: #fff;
+  transform: translateY(-50%) scale(1.06);
+}
+
+.lp-lightbox-urutan {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.7rem;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(28 25 23 / 0.76);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.lp-lightbox-arah[hidden],
+.lp-lightbox-urutan[hidden],
+.lp-lightbox-opsi[hidden] {
+  display: none;
+}
+
+.lp-lightbox-info {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+  background: var(--lp-kertas);
+}
+
+.lp-lightbox-kepala {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.lp-lightbox-teks {
+  min-width: 0;
+}
+
+.lp-lightbox-kategori {
+  margin: 0 0 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lp-api-teks);
+}
+
+.lp-lightbox-nama {
+  margin: 0;
+  font-family: var(--lp-judul);
+  font-size: clamp(1.5rem, 4vw, 1.95rem);
+  font-weight: 700;
+  line-height: 0.98;
+  text-transform: uppercase;
+  color: var(--lp-ink);
+}
+
+.lp-lightbox-harga {
+  flex: none;
+  margin: 0;
+  font-family: var(--lp-judul);
+  font-size: clamp(1.4rem, 3.5vw, 1.8rem);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--lp-api-teks);
+  white-space: nowrap;
+}
+
+.lp-lightbox-opsi {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.7rem;
+  border-top: 1px dashed var(--lp-garis-kuat);
+}
+
+/* =====================================================================
+ * 10. GERAK
+ *
+ * Reveal saat digulir memakai animation-timeline: view() — murni CSS, tanpa
+ * IntersectionObserver. Browser yang belum mendukungnya (dan prefs-reduced-
+ * motion) tetap dapat isi halaman apa adanya karena keadaan awal "terlihat"
+ * ada di CSS biasa, bukan di dalam keyframe.
+ * ===================================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .lp-blok,
+    .lp-kartu {
+      animation: lp-naik linear both;
+      animation-timeline: view();
+      animation-range: entry 5% cover 22%;
+    }
+  }
+
+  .lp-lampu--buka::before {
+    animation: lp-denut 2.4s ease-in-out infinite;
+  }
+
+  .lp-lightbox[open] .lp-lightbox-kartu {
+    animation: lp-modal-masuk 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .lp-lightbox[open]::backdrop {
+    animation: lp-latar-masuk 0.2s ease both;
+  }
+
+  .lp-lightbox.is-menutup .lp-lightbox-kartu {
+    animation: lp-modal-keluar 0.16s ease forwards;
+  }
+
+  .lp-lightbox.is-menutup::backdrop {
+    animation: lp-latar-keluar 0.16s ease forwards;
+  }
+}
+
+@keyframes lp-naik {
+  from {
+    opacity: 0;
+    transform: translateY(1.75rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lp-denut {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes lp-modal-masuk {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lp-modal-keluar {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(0.45rem) scale(0.97);
+  }
+}
+
+@keyframes lp-latar-masuk {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lp-latar-keluar {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+/* =====================================================================
+ * 11. CETAK
+ *
+ * Papan harga ini memang sering ditempel di dinding outlet atau dikirim ke
+ * grup WhatsApp, jadi hasil cetak harus jadi daftar harga polos — bukan
+ * salinan website.
+ * ===================================================================== */
+
+@media print {
+  .lp-skip,
+  .lp-header,
+  .lp-pita,
+  .lp-aksi,
+  .lp-art-sisi,
+  .lp-tiket,
+  .lp-kaki,
+  .lp-catatan,
+  .lp-kartu-aksi,
+  .lp-saring,
+  .lp-hero-latar,
+  .lp-foto-lensa,
+  .lp-lightbox {
+    display: none !important;
+  }
+
+  .lp-body {
+    background: #fff;
+    font-size: 11pt;
+  }
+
+  .lp-hero,
+  .lp-seksi--menu,
+  .lp-seksi--outlet,
+  .lp-catatan,
+  .lp-kaki {
+    background: #fff;
+    padding-block: 0.75rem;
+  }
+
+  .lp-judul,
+  .lp-fakta dd,
+  .lp-seksi-judul,
+  .lp-kaki-nama,
+  .lp-catatan-judul {
+    font-size: 18pt;
+  }
+
+  .lp-tusuk,
+  .lp-lampu,
+  .lp-kaki-meta {
+    display: none;
+  }
+
+  .lp-hero-dalam,
+  .lp-menu-dalam,
+  .lp-kaki-dalam,
+  .lp-catatan-dalam {
+    display: block;
+  }
+
+  .lp-kartu,
+  .lp-blok {
+    break-inside: avoid;
+    border-color: #999;
+    box-shadow: none;
+  }
+
+  .lp-kartu {
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .lp-jam,
+  .lp-jam-baris + .lp-jam-baris {
+    border-color: #999;
+  }
+}

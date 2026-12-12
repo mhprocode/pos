@@ -452,15 +452,27 @@ class IntegritasKeuanganStokTest extends TestCase
             'jumlah' => 1,
         ]);
 
-        // Foreign key akan menolak penghapusan permanen. Yang benar: bahan
-        // dinonaktifkan supaya riwayat pemakaiannya tetap bisa dibaca.
+        // Bahan yang masih dipakai di varian/resep/riwayat tidak boleh dihapus
+        // maupun dinonaktifkan diam-diam: harus ditolak dengan alert error.
         $res = $this->actingAs($owner)->delete("/bahan/{$bahan->id_bahan}");
-        $res->assertSessionHas('sukses');
+        $res->assertRedirect(route('web.bahan.index'));
+        $res->assertSessionHas('error');
 
-        $this->assertDatabaseHas('bahan', ['id_bahan' => $bahan->id_bahan, 'aktif' => 0]);
+        $this->assertDatabaseHas('bahan', ['id_bahan' => $bahan->id_bahan, 'aktif' => 1]);
 
         DB::table('opsi_bahan')->where('opsi_id', $opsi->id)->where('bahan_id', $bahan->id_bahan)->delete();
         DB::table('bahan')->where('id_bahan', $bahan->id_bahan)->delete();
+    }
+
+    public function test_tombol_hapus_muncul_di_data_bahan(): void
+    {
+        $owner = $this->owner();
+        $json = $this->actingAs($owner)->getJson('/bahan/data?draw=1&start=0&length=5')->assertOk()->json();
+        $barisPertama = $json['data'][0] ?? null;
+
+        $this->assertNotNull($barisPertama);
+        $this->assertStringContainsString('data-confirm-delete=', $barisPertama['aksi']);
+        $this->assertStringContainsString('name="_method" value="DELETE"', $barisPertama['aksi']);
     }
 
     public function test_kasir_tidak_bisa_membaca_struk_outlet_lain(): void

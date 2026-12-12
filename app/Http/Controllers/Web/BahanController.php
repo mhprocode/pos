@@ -198,7 +198,12 @@ class BahanController extends Controller
                             'nama' => $r->nama_bahan,
                             'satuan' => $r->satuan_stok,
                         ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . '\' title="Catat bahan rusak">'
-                        . '<i class="fa-solid fa-trash-can" aria-hidden="true"></i><span>Rusak</span></button>'
+                        . '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>Rusak</span></button>'
+                        . '<form method="POST" action="' . route('web.bahan.destroy', $r->bahan_id) . '" class="m-0" data-confirm-delete="bahan &quot;' . e($r->nama_bahan) . '&quot;">'
+                        . csrf_field() . method_field('DELETE')
+                        . '<button type="submit" class="pos-btn pos-btn-danger pos-btn-sm" title="Hapus bahan" aria-label="Hapus bahan ' . e($r->nama_bahan) . '">'
+                        . '<i class="fa-regular fa-trash-can" aria-hidden="true"></i><span>Hapus</span></button>'
+                        . '</form>'
                         . '</div>',
                 ])->all(),
             );
@@ -561,9 +566,9 @@ class BahanController extends Controller
         $bahan = Bahan::findOrFail($id);
 
         // Semua tabel yang menunjuk bahan ini diperiksa, bukan hanya tiga yang
-        // paling sering. Bahan yang masih dipakai opsi varian, baris hitung fisik
-        // shift, atau permintaan "tanpa bahan" akan ditolak database (FK) dan
-        // kasir hanya melihat halaman error — jadi diperiksa lebih dulu di sini.
+        // paling sering. Bahan yang masih dipakai di resep, mutasi stok,
+        // pembelian, opsi varian, stok shift, atau permintaan "tanpa bahan"
+        // ditolak agar histori laporan dan HPP tetap akurat.
         $isUsedInResep = DB::table('resep_produk')->where('bahan_id', $id)->exists();
         $hasMutasi = DB::table('mutasi_stok')->where('bahan_id', $id)->exists();
         $hasPembelian = DB::table('pembelian_item')->where('bahan_id', $id)->exists();
@@ -572,9 +577,8 @@ class BahanController extends Controller
         $dimintaTanpa = DB::table('pesanan_item_tanpa')->where('bahan_id', $id)->exists();
 
         if ($isUsedInResep || $hasMutasi || $hasPembelian || $dipakaiOpsi || $punyaBarisStokShift || $dimintaTanpa) {
-            $bahan->update(['aktif' => false]);
             return redirect()->route('web.bahan.index')
-                ->with('sukses', 'Bahan memiliki riwayat mutasi atau terpasang pada resep. Status bahan telah dinonaktifkan.');
+                ->with('error', "Bahan \"{$bahan->nama_bahan}\" tidak bisa dihapus karena masih terpasang di resep/varian atau memiliki riwayat stok/transaksi, supaya histori laporan dan HPP tetap akurat.");
         }
 
         DB::transaction(function () use ($bahan, $id) {

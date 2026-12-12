@@ -207,7 +207,7 @@
                                         <span class="lp-item-harga num">{{ $item['harga_tampil'] }}</span>
                                     </p>
 
-                                    @foreach($item['opsi'] as $grupOpsi)
+                                    <!-- @foreach($item['opsi'] as $grupOpsi)
                                         <p class="lp-item-opsi">
                                             <span class="lp-item-opsi-nama">{{ $grupOpsi['nama'] }}</span>
                                             <span class="lp-item-opsi-nilai">
@@ -216,7 +216,7 @@
                                                 @endforeach
                                             </span>
                                         </p>
-                                    @endforeach
+                                    @endforeach -->
                                 </li>
                             @endforeach
                         </ul>

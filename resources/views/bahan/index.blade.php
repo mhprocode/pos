@@ -321,4 +321,21 @@
 } }
 </script>
 
+@if(session('error'))
+@push('scripts')
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.Swal && typeof window.Swal.fire === 'function') {
+            window.Swal.fire({
+                icon: 'warning',
+                title: 'Tidak Bisa Dihapus',
+                text: @json(session('error')),
+                confirmButtonText: 'Mengerti'
+            });
+        }
+    });
+</script>
+@endpush
+@endif
+
 @endsection

@@ -75,6 +75,7 @@
                     <label class="pos-label" for="kunci-pin">PIN Outlet</label>
                     <input type="password" id="kunci-pin" name="pin" class="pos-input num text-center tracking-[0.4em] text-xl py-2.5"
                            inputmode="numeric" autocomplete="off" maxlength="32" required
+                           @if($dipilih > 0) autofocus @endif
                            placeholder="••••">
                     <span class="pos-hint">PIN ditentukan owner untuk outlet ini. Beda dengan password akunmu.</span>
                 </div>

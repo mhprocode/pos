@@ -135,24 +135,24 @@
                                     <span class="pos-badge pos-badge-neutral">{{ $item->satuan_stok }}</span>
                                 </td>
                                 <td style="text-align: right;" class="num text-[var(--fg-muted)]">
-                                    {{ \App\Support\Angka::angka($item->awal, 2) }}
+                                    {{ \App\Support\Angka::qty($item->awal) }}
                                 </td>
                                 <td style="text-align: right;" class="num font-semibold text-emerald-600">
-                                    +{{ \App\Support\Angka::angka($item->masuk, 2) }}
+                                    +{{ \App\Support\Angka::qty($item->masuk) }}
                                 </td>
                                 <td style="text-align: right;" class="num font-semibold text-rose-500">
-                                    -{{ \App\Support\Angka::angka($item->keluar, 2) }}
+                                    -{{ \App\Support\Angka::qty($item->keluar) }}
                                 </td>
                                 <td style="text-align: right;" class="num font-bold text-[var(--fg)]">
-                                    {{ \App\Support\Angka::angka($item->sisa_sistem, 2) }}
+                                    {{ \App\Support\Angka::qty($item->sisa_sistem) }}
                                 </td>
                                 <td style="text-align: right;">
                                     @if($stokShift->status === 'berjalan')
                                         <div style="position: relative; display: inline-block; width: 140px;">
-                                            <input type="number" step="0.01" name="fisik[{{ $item->bahan_id }}]" 
+                                            <input type="number" step="0.001" name="fisik[{{ $item->bahan_id }}]" 
                                                    id="fisik_{{ $item->bahan_id }}"
                                                    data-sistem="{{ (float)$item->sisa_sistem }}"
-                                                   value="{{ $item->sisa_fisik !== null ? (float)$item->sisa_fisik : '' }}" 
+                                                   value="{{ $item->sisa_fisik !== null ? rtrim(rtrim(number_format((float)$item->sisa_fisik, 3, '.', ''), '0'), '.') : '' }}" 
                                                    class="pos-input input-fisik-row num text-right" 
                                                    style="padding-right: 36px;" placeholder="0" min="0"
                                                    aria-label="Sisa Fisik {{ $item->item }}"
@@ -164,7 +164,7 @@
                                         </div>
                                     @else
                                         <span class="num font-bold text-[var(--fg)]">
-                                            {{ $item->sisa_fisik !== null ? \App\Support\Angka::angka($item->sisa_fisik, 2) . ' ' . $item->satuan_stok : '—' }}
+                                            {{ $item->sisa_fisik !== null ? \App\Support\Angka::qty($item->sisa_fisik) . ' ' . $item->satuan_stok : '—' }}
                                         </span>
                                     @endif
                                 </td>
@@ -174,9 +174,9 @@
                                     @elseif(abs($selisih) < 0.0001)
                                         <span class="pos-badge pos-badge-positive">PAS (0)</span>
                                     @elseif($selisih < 0)
-                                        <span class="pos-badge pos-badge-negative">{{ \App\Support\Angka::angka($selisih, 2) }} (Kurang)</span>
+                                        <span class="pos-badge pos-badge-negative">-{{ \App\Support\Angka::qty(abs($selisih)) }} (Kurang)</span>
                                     @else
-                                        <span class="pos-badge pos-badge-caution">+{{ \App\Support\Angka::angka($selisih, 2) }} (Lebih)</span>
+                                        <span class="pos-badge pos-badge-caution">+{{ \App\Support\Angka::qty($selisih) }} (Lebih)</span>
                                     @endif
                                 </td>
                             </tr>
@@ -238,13 +238,14 @@
 
         const fisik = parseFloat(input.value);
         const selisih = Math.round((fisik - sisaSistem) * 1000) / 1000;
+        const fmt = (v) => Number(Math.abs(v).toFixed(3)).toLocaleString('id-ID', { maximumFractionDigits: 3 });
 
         if (Math.abs(selisih) < 0.0001) {
             selisihBox.innerHTML = '<span class="pos-badge pos-badge-positive">PAS (0)</span>';
         } else if (selisih < 0) {
-            selisihBox.innerHTML = '<span class="pos-badge pos-badge-negative">' + selisih.toFixed(2) + ' (Kurang)</span>';
+            selisihBox.innerHTML = '<span class="pos-badge pos-badge-negative">-' + fmt(selisih) + ' (Kurang)</span>';
         } else {
-            selisihBox.innerHTML = '<span class="pos-badge pos-badge-caution">+' + selisih.toFixed(2) + ' (Lebih)</span>';
+            selisihBox.innerHTML = '<span class="pos-badge pos-badge-caution">+' + fmt(selisih) + ' (Lebih)</span>';
         }
     }
 

@@ -156,6 +156,11 @@
     box-shadow: none;
 }
 .pos-nav-link.is-hero.is-active i { color: #fff; }
+.pos-nav-link.is-disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    pointer-events: none;
+}
 
 /* --- Kolaps (desktop) --- */
 .pos-sidebar-collapse {
@@ -250,6 +255,9 @@
     transition: margin .18s ease;
 }
 .is-collapsed .pos-main { margin-left: 64px; }
+.is-kunci-kasir .pos-sidebar,
+.is-kunci-kasir .pos-backdrop { display: none !important; }
+.is-kunci-kasir .pos-main { margin-left: 0 !important; }
 
 .pos-topbar {
     position: sticky;
@@ -1412,12 +1420,16 @@
 .ts-placeholder { color: #94a3b8 !important; }
 
 .ts-dropdown {
+    z-index: 80 !important;
     margin-top: 4px;
     border: 1px solid var(--pos-border) !important;
     border-radius: var(--pos-radius) !important;
     box-shadow: var(--pos-shadow-lg) !important;
     background: var(--surface) !important;
     overflow: hidden;
+}
+body.overflow-hidden > .ts-dropdown {
+    position: fixed !important;
 }
 .ts-dropdown .active { background: var(--primary-soft) !important; color: var(--primary) !important; }
 .ts-dropdown .optgroup-header { background: var(--pos-muted); color: var(--fg-subtle); }

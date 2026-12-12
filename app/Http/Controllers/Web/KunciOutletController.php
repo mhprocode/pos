@@ -20,7 +20,11 @@ class KunciOutletController extends Controller
     public function form(Request $request)
     {
         $pengguna = $request->user();
-        $outlets = Outlet::where('aktif', true)->orderBy('nama')->get();
+        $outletQuery = Outlet::where('aktif', true)->orderBy('nama');
+        if ($pengguna && $pengguna->isKasir() && $pengguna->outlet_id) {
+            $outletQuery->where('id', (int) $pengguna->outlet_id);
+        }
+        $outlets = $outletQuery->get();
 
         // Outlet tanpa PIN ditampilkan tapi ditandai. Owner perlu melihat
         // mana yang belum dikunci daripada membiarkan kasir menebak.
@@ -37,11 +41,13 @@ class KunciOutletController extends Controller
             }
         }
 
+        $defaultOutletId = $aktif?->id ?? ($pengguna && $pengguna->isKasir() ? (int) ($pengguna->outlet_id ?? 0) : 0);
+
         return view('kunci.form', [
             'outlets' => $outlets,
             'sudahAdaPin' => $sudahAdaPin,
             'aktif' => $aktif,
-            'dipilih' => (int) $request->query('outlet_id', $aktif?->id ?? 0),
+            'dipilih' => (int) $request->query('outlet_id', $defaultOutletId),
             'redirect' => $redirect,
             'sisaDetik' => $this->sisaDetik($pengguna),
             'masaMenit' => KunciOutlet::MASA_MENIT,
@@ -59,6 +65,12 @@ class KunciOutletController extends Controller
         ]);
 
         $pengguna = $request->user();
+
+        if ($pengguna && $pengguna->isKasir() && ! $pengguna->canAccessOutlet((int) $validated['outlet_id'])) {
+            return back()
+                ->withInput($request->only('outlet_id'))
+                ->with('error', 'Anda hanya dapat membuka kunci outlet penempatan Anda.');
+        }
 
         $hasil = KunciOutlet::buka($pengguna, (int) $validated['outlet_id'], (string) $validated['pin']);
 

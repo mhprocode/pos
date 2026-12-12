@@ -258,4 +258,61 @@ class KunciOutletTest extends TestCase
             (string) $resp->headers->get('Location')
         );
     }
+
+    public function test_kasir_dikunci_di_halaman_kunci_dan_sidebar_tertutup_sebelum_buka_pin(): void
+    {
+        $kasir = Pengguna::where('username', 'kasir1')->firstOrFail();
+        $outlet = Outlet::findOrFail($kasir->outlet_id);
+        $this->pasangPin($outlet);
+
+        foreach (['/kasir', '/penjualan', '/stok-shift', '/kas-shift', '/absensi'] as $url) {
+            $this->actingAs($kasir)
+                ->get($url)
+                ->assertRedirectContains(route('web.kunci.form'));
+        }
+
+        $html = $this->actingAs($kasir)->get('/kunci-outlet')->assertOk()->getContent();
+        $this->assertStringContainsString('is-kunci-kasir', $html);
+        $this->assertStringNotContainsString('href="' . route('web.pos.index') . '"', $html);
+        $this->assertStringNotContainsString('href="' . route('web.stok-shift.index') . '"', $html);
+    }
+
+    public function test_kasir_bisa_buka_menu_dan_sidebar_muncul_setelah_buka_pin(): void
+    {
+        $kasir = Pengguna::where('username', 'kasir1')->firstOrFail();
+        $outlet = Outlet::findOrFail($kasir->outlet_id);
+        $this->pasangPin($outlet);
+
+        $this->actingAs($kasir)->post('/kunci-outlet/buka', [
+            'outlet_id' => $outlet->id,
+            'pin' => self::PIN,
+        ])->assertRedirect(route('web.pos.index'));
+
+        $html = $this->actingAs($kasir)->get('/kasir')->assertOk()->getContent();
+        $this->assertStringNotContainsString('is-kunci-kasir', $html);
+        $this->assertStringContainsString('href="' . route('web.pos.index') . '"', $html);
+    }
+
+    public function test_kasir_tidak_bisa_buka_kunci_outlet_lain(): void
+    {
+        $kasir = Pengguna::where('username', 'kasir1')->firstOrFail();
+        $outletLain = Outlet::where('id', '!=', $kasir->outlet_id)->where('aktif', true)->firstOrFail();
+        $this->pasangPin($outletLain, '9999');
+
+        $this->actingAs($kasir)->post('/kunci-outlet/buka', [
+            'outlet_id' => $outletLain->id,
+            'pin' => '9999',
+        ])->assertSessionHas('error');
+
+        $this->assertFalse(KunciOutlet::aktifUntuk($kasir, $outletLain->id));
+    }
+
+    public function test_kasir_yang_sudah_login_diarahkan_ke_kunci_outlet_bila_belum_buka_pin(): void
+    {
+        $kasir = Pengguna::where('username', 'kasir1')->firstOrFail();
+        $outlet = Outlet::findOrFail($kasir->outlet_id);
+        $this->pasangPin($outlet);
+
+        $this->actingAs($kasir)->get('/login')->assertRedirect(route('web.kunci.form'));
+    }
 }

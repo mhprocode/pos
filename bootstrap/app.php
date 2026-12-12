@@ -19,6 +19,18 @@ return Application::configure(basePath: dirname(__DIR__))
             'izin' => \App\Http\Middleware\CheckIzin::class,
             'kunci-outlet' => \App\Http\Middleware\ButuhKunciOutlet::class,
         ]);
+        $middleware->redirectUsersTo(function (Request $request): string {
+            $user = $request->user();
+            if ($user && $user->isKasir()) {
+                $terbuka = $user->outlet_id
+                    ? \App\Support\KunciOutlet::aktifUntuk($user, (int) $user->outlet_id)
+                    : \App\Support\KunciOutlet::outletAktif($user) !== null;
+
+                return $terbuka ? route('web.pos.index') : route('web.kunci.form');
+            }
+
+            return route('web.dashboard');
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

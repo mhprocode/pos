@@ -42,14 +42,32 @@ class StokShiftController extends Controller
             : Outlet::where('aktif', true)->orderBy('nama')->get();
 
         $shifts = ($user && $user->isKasir())
-            ? Shift::where('outlet_id', $user->outlet_id)->orderBy('jam_mulai')->get()
-            : Shift::orderBy('jam_mulai')->get();
+            ? Shift::where('outlet_id', $user->outlet_id)->where('aktif', true)->orderBy('jam_mulai')->get()
+            : Shift::with('outlet')->where('aktif', true)->orderBy('outlet_id')->orderBy('jam_mulai')->get();
+
+        $jamSekarang = now('Asia/Jakarta')->format('H:i:s');
+        $shiftKandidat = $selectedOutletId ? $shifts->where('outlet_id', (int) $selectedOutletId) : $shifts;
+        $shiftAktifSaatIni = $shiftKandidat->first(function ($sh) use ($jamSekarang) {
+            // Shift malam (mis. 16:30–00:30) melewati tengah malam.
+            return $sh->jam_selesai < $sh->jam_mulai
+                ? ($jamSekarang >= $sh->jam_mulai || $jamSekarang < $sh->jam_selesai)
+                : ($jamSekarang >= $sh->jam_mulai && $jamSekarang < $sh->jam_selesai);
+        });
+        $selectedShiftId = $request->query('shift_id', $shiftAktifSaatIni?->id);
+        $selectedPicId = $user?->karyawan_id;
 
         $karyawanList = ($user && $user->isKasir())
             ? Karyawan::where('outlet_id', $user->outlet_id)->where('status', 'aktif')->orderBy('nama')->get()
             : Karyawan::where('status', 'aktif')->orderBy('nama')->get();
 
-        return view('stok-shift.index', compact('outlets', 'shifts', 'karyawanList', 'selectedOutletId'));
+        return view('stok-shift.index', compact(
+            'outlets',
+            'shifts',
+            'karyawanList',
+            'selectedOutletId',
+            'selectedShiftId',
+            'selectedPicId'
+        ));
     }
 
     /** Sumber data sesi stok shift — server-side. */

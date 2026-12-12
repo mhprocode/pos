@@ -54,6 +54,10 @@
     // Simpan, bukan setelah ditolak.
     $outletTerkunci = \App\Support\KunciOutlet::outletAktif($user);
     $kunciSisa = \App\Support\KunciOutlet::sisaMenit($user);
+    $kasirTerkunci = $user->isKasir()
+        && ! ($user->outlet_id
+            ? \App\Support\KunciOutlet::aktifUntuk($user, (int) $user->outlet_id)
+            : $outletTerkunci !== null);
 
     // Menu ikut disembunyikan dari peran yang tidak boleh pindah ke sana
     // (App\Support\Izin). Penolakan yang sesungguhnya tetap di
@@ -70,7 +74,7 @@
 @endphp
 
 <aside class="pos-sidebar" id="pos-sidebar">
-    <a href="{{ $user->isKasir() ? route('web.pos.index') : route('web.dashboard') }}" class="pos-brand">
+    <a href="{{ $kasirTerkunci ? route('web.kunci.form') : ($user->isKasir() ? route('web.pos.index') : route('web.dashboard')) }}" class="pos-brand">
         <span class="pos-brand-mark"><img src="{{ asset('brand/logo.png') }}" alt="" width="34" height="34" decoding="async"></span>
         <span class="pos-brand-text">
             <span class="pos-brand-title">Bang Amir Kebab</span>
@@ -111,12 +115,18 @@
         @foreach ($menu as $section)
             <div class="pos-nav-group">{{ $section['group'] }}</div>
             @foreach ($section['items'] as $item)
-                @php $aktif = request()->routeIs($item['match'] ?? $item['route']); @endphp
-                <a href="{{ route($item['route']) }}"
-                   class="pos-nav-link @if($aktif) is-active @endif @if($item['hero'] ?? false) is-hero @endif"
-                   @if($aktif) aria-current="page" @endif>
-                    <i class="{{ $item['icon'] }}" aria-hidden="true"></i><span>{{ $item['label'] }}</span>
-                </a>
+                @if($kasirTerkunci)
+                    <span class="pos-nav-link is-disabled" aria-disabled="true" title="Buka kunci outlet dengan PIN terlebih dahulu">
+                        <i class="{{ $item['icon'] }}" aria-hidden="true"></i><span>{{ $item['label'] }}</span>
+                    </span>
+                @else
+                    @php $aktif = request()->routeIs($item['match'] ?? $item['route']); @endphp
+                    <a href="{{ route($item['route']) }}"
+                       class="pos-nav-link @if($aktif) is-active @endif @if($item['hero'] ?? false) is-hero @endif"
+                       @if($aktif) aria-current="page" @endif>
+                        <i class="{{ $item['icon'] }}" aria-hidden="true"></i><span>{{ $item['label'] }}</span>
+                    </a>
+                @endif
             @endforeach
         @endforeach
     </nav>

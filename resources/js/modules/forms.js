@@ -158,13 +158,12 @@ export function initTomSelect(selector = DEFAULT_TOM_SELECTOR, context = documen
             return;
         }
         const ph = el.querySelector('option[value=""]');
-        const inDialog = el.closest('dialog, .modal, [role="dialog"], .modal-overlay, .modal-content');
         const ts = new TomSelect(el, tomBase({
             placeholder: ph ? ph.textContent.trim() : (el.getAttribute('placeholder') || 'Pilih...'),
             allowEmptyOption: el.hasAttribute('data-allow-empty-option'),
-            // null di dalam dialog = dropdown tetap di wrapper bawah kontrol,
-            // supaya tidak terkliping overflow dialog.
-            dropdownParent: inDialog ? null : 'body',
+            // Selalu tempel ke body agar tidak terpotong overflow modal/panel;
+            // saat modal terbuka, pos.css menahan posisinya via fixed + z-index.
+            dropdownParent: 'body',
         }));
         if (ts.wrapper) {
             // Kelas gaya <select> asli ikut ter-copy ke wrapper, lalu bentrok

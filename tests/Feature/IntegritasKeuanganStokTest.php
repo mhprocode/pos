@@ -333,6 +333,18 @@ class IntegritasKeuanganStokTest extends TestCase
         // "hapus lalu buat ulang".
         $this->assertSame(1, OpsiProduk::where('grup_id', $grup->id)->count());
 
+        // Mematikan switch "Wajib dipilih" dan "Grup aktif" di modal (checkbox
+        // tidak dikirim atau dikirim sebagai 0) harus benar-benar mematikan flag-nya.
+        $resOff = $this->actingAs($owner)->put("/produk/{$produk->id_produk}/grup-opsi/{$grup->id}", [
+            'nama' => 'Grup Uji Sudah Diubah',
+            'tipe' => 'pilih_satu',
+            'urutan' => 2,
+        ]);
+        $resOff->assertSessionHas('sukses');
+        $grup->refresh();
+        $this->assertFalse((bool) $grup->wajib_pilih);
+        $this->assertFalse((bool) $grup->aktif);
+
         $opsi->delete();
         $grup->delete();
     }

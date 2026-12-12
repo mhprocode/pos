@@ -275,7 +275,7 @@
                                 'wajib_pilih' => (int) $grup->wajib_pilih,
                                 'urutan' => (int) $grup->urutan,
                                 'aktif' => (int) $grup->aktif,
-                            ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}')
+                            ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}'
                             title="Ubah nama / tipe / urutan grup ini">
                         <i class="fa-solid fa-pen" aria-hidden="true"></i> Ubah Grup
                     </button>
@@ -361,7 +361,7 @@
                                                         'harga_tambah' => (float) $op->harga_tambah,
                                                         'urutan' => (int) $op->urutan,
                                                         'aktif' => (int) $op->aktif,
-                                                    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}')
+                                                    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}'
                                                     aria-label="Ubah opsi {{ $op->nama }} di grup {{ $grup->nama }}">
                                                 <i class="fa-solid fa-pen" aria-hidden="true"></i>
                                             </button>
@@ -658,6 +658,7 @@
 
             <div class="pos-field pos-col-6">
                 <label class="pos-switch" for="ug-wajib">
+                    <input type="hidden" name="wajib_pilih" value="0">
                     <input type="checkbox" name="wajib_pilih" id="ug-wajib" value="1">
                     <span class="pos-switch-track" aria-hidden="true"></span>
                     <span class="pos-switch-label">Wajib dipilih</span>
@@ -666,6 +667,7 @@
 
             <div class="pos-field pos-col-6">
                 <label class="pos-switch" for="ug-aktif">
+                    <input type="hidden" name="aktif" value="0">
                     <input type="checkbox" name="aktif" id="ug-aktif" value="1">
                     <span class="pos-switch-track" aria-hidden="true"></span>
                     <span class="pos-switch-label">Grup aktif di kasir</span>
@@ -705,6 +707,7 @@
 
             <div class="pos-field pos-col-12">
                 <label class="pos-switch" for="uo-aktif">
+                    <input type="hidden" name="aktif" value="0">
                     <input type="checkbox" name="aktif" id="uo-aktif" value="1">
                     <span class="pos-switch-track" aria-hidden="true"></span>
                     <span class="pos-switch-label">Pilihan aktif di kasir</span>

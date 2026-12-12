@@ -92,7 +92,9 @@
                 <select id="bs-shift" name="shift_id" class="pos-select" data-tom-select required>
                     <option value="">Pilih shift</option>
                     @foreach($shifts as $sh)
-                        <option value="{{ $sh->id }}">{{ $sh->nama }} ({{ $sh->jam_mulai }} - {{ $sh->jam_selesai }})</option>
+                        <option value="{{ $sh->id }}" @selected((string) $sh->id === (string) ($selectedShiftId ?? ''))>
+                            {{ (!auth()->user()->isKasir() && $sh->outlet?->nama) ? $sh->outlet->nama . ' — ' : '' }}{{ $sh->nama }} ({{ substr($sh->jam_mulai, 0, 5) }} - {{ substr($sh->jam_selesai, 0, 5) }})
+                        </option>
                     @endforeach
                 </select>
             </div>
@@ -101,7 +103,7 @@
                 <select id="bs-pic" name="pic_karyawan_id" class="pos-select" data-tom-select required>
                     <option value="">Pilih penanggung jawab</option>
                     @foreach($karyawanList as $k)
-                        <option value="{{ $k->id }}">{{ $k->nama }}</option>
+                        <option value="{{ $k->id }}" @selected((string) $k->id === (string) ($selectedPicId ?? ''))>{{ $k->nama }}</option>
                     @endforeach
                 </select>
             </div>

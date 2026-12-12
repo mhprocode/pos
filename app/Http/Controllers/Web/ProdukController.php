@@ -467,9 +467,9 @@ class ProdukController extends Controller
         $grup->update([
             'nama' => $validated['nama'],
             'tipe' => $validated['tipe'],
-            'wajib_pilih' => $request->has('wajib_pilih') ? $request->boolean('wajib_pilih') : $grup->wajib_pilih,
+            'wajib_pilih' => $request->boolean('wajib_pilih'),
             'urutan' => $validated['urutan'] ?? $grup->urutan,
-            'aktif' => $request->has('aktif') ? $request->boolean('aktif') : $grup->aktif,
+            'aktif' => $request->boolean('aktif'),
         ]);
 
         return redirect()->route('web.produk.resep', $id)->with('sukses', 'Grup varian berhasil diperbarui.');
@@ -551,7 +551,7 @@ class ProdukController extends Controller
             'nama' => $validated['nama'],
             'harga_tambah' => $validated['harga_tambah'] ?? $opsi->harga_tambah,
             'urutan' => $validated['urutan'] ?? $opsi->urutan,
-            'aktif' => $request->has('aktif') ? $request->boolean('aktif') : $opsi->aktif,
+            'aktif' => $request->boolean('aktif'),
         ]);
 
         return redirect()->route('web.produk.resep', $id)->with('sukses', 'Pilihan opsi berhasil diperbarui.');

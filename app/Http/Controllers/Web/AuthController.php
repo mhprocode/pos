@@ -12,7 +12,15 @@ class AuthController extends Controller
     {
         if (Auth::check()) {
             $user = Auth::user();
-            return redirect()->to($user->isKasir() ? route('web.pos.index') : route('web.dashboard'));
+            if ($user->isKasir()) {
+                $terbuka = $user->outlet_id
+                    ? \App\Support\KunciOutlet::aktifUntuk($user, (int) $user->outlet_id)
+                    : \App\Support\KunciOutlet::outletAktif($user) !== null;
+
+                return redirect()->to($terbuka ? route('web.pos.index') : route('web.kunci.form'));
+            }
+
+            return redirect()->to(route('web.dashboard'));
         }
 
         return view('auth.login');
@@ -33,6 +41,17 @@ class AuthController extends Controller
             $user = Auth::user();
             $user->login_terakhir = now();
             $user->save();
+
+            if ($user->isKasir()) {
+                $terbuka = $user->outlet_id
+                    ? \App\Support\KunciOutlet::aktifUntuk($user, (int) $user->outlet_id)
+                    : \App\Support\KunciOutlet::outletAktif($user) !== null;
+
+                if (! $terbuka) {
+                    return redirect()->route('web.kunci.form')
+                        ->with('sukses', 'Selamat datang kembali, ' . ($user->karyawan->nama ?? $user->username) . '! Masukkan PIN outlet untuk mulai bekerja.');
+                }
+            }
 
             $targetRoute = $user->isKasir() ? route('web.pos.index') : route('web.dashboard');
 

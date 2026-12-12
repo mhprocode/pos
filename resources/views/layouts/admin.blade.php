@@ -10,16 +10,23 @@
     @vite(['resources/css/admin.css', 'resources/js/admin.js'])
     @stack('styles')
 </head>
-<body class="pos-shell">
+@php
+    $penggunaShell = auth()->user();
+    $kasirTerkunci = $penggunaShell && $penggunaShell->isKasir()
+        && ! \App\Support\KunciOutlet::aktifUntuk($penggunaShell, $penggunaShell->outlet_id ? (int) $penggunaShell->outlet_id : null);
+@endphp
+<body class="pos-shell @if($kasirTerkunci) is-kunci-kasir @endif">
 
     @include('partials.nav')
 
     <div class="pos-main">
         <header class="pos-topbar">
-            <button type="button" class="pos-btn pos-btn-secondary pos-btn-icon shrink-0 lg:hidden"
-                    data-sidebar-toggle aria-label="Buka menu navigasi">
-                <i class="fa-solid fa-bars" aria-hidden="true"></i>
-            </button>
+            @if(!$kasirTerkunci)
+                <button type="button" class="pos-btn pos-btn-secondary pos-btn-icon shrink-0 lg:hidden"
+                        data-sidebar-toggle aria-label="Buka menu navigasi">
+                    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+                </button>
+            @endif
 
             <span class="pos-topbar-title">@yield('page_title', 'Dashboard')</span>
 
@@ -45,6 +52,15 @@
                 <i class="fa-regular fa-calendar" aria-hidden="true"></i>
                 {{ \App\Support\Angka::tanggalPanjang(now()) }}
             </span>
+
+            @if($kasirTerkunci)
+                <form method="POST" action="{{ route('web.logout') }}" class="m-0">
+                    @csrf
+                    <button type="submit" class="pos-btn pos-btn-secondary pos-btn-sm">
+                        <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Keluar
+                    </button>
+                </form>
+            @endif
         </header>
 
         <main class="pos-body" id="pos-konten">

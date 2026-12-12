@@ -65,13 +65,13 @@
                             <td class="text-xs text-[var(--fg-muted)]">{{ $s->pic ?: 'Kasir' }}</td>
                             <td class="font-bold text-[var(--fg)]">{{ $s->nama_bahan }}</td>
                             <td style="text-align: right;" class="num text-[var(--fg-subtle)]">
-                                {{ \App\Support\Angka::angka($s->sisa_sistem, 2) }}
+                                {{ \App\Support\Angka::qty($s->sisa_sistem) }}
                             </td>
                             <td style="text-align: right;" class="num font-semibold text-[var(--fg)]">
-                                {{ \App\Support\Angka::angka($s->sisa_fisik, 2) }}
+                                {{ \App\Support\Angka::qty($s->sisa_fisik) }}
                             </td>
                             <td style="text-align: right;" class="num font-bold {{ $isRugi ? 'text-rose-600' : 'text-emerald-600' }}">
-                                {{ $isRugi ? '' : '+' }}{{ \App\Support\Angka::angka($s->selisih, 2) }}
+                                {{ $isRugi ? '-' : '+' }}{{ \App\Support\Angka::qty(abs($s->selisih)) }}
                             </td>
                             <td class="text-xs text-[var(--fg-subtle)]">
                                 {{ $s->satuan_stok }}

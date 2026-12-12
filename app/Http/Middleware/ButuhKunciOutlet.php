@@ -41,19 +41,12 @@ class ButuhKunciOutlet
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (! in_array($request->method(), ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
-            return $next($request);
-        }
-
         $pengguna = $request->user();
 
         if (! $pengguna) {
             return $next($request);
         }
 
-        // Rute yang mengelola kunci itu sendiri harus bebas, kalau tidak mustahil
-        // membuka kunci (dan pada pemasangan baru tidak ada outlet yang punya
-        // PIN sama sekali, jadi aplikasi tidak akan pernah bisa diisi).
         if ($request->route()?->getName() !== null
             && str_starts_with((string) $request->route()->getName(), 'web.kunci.')) {
             return $next($request);
@@ -61,6 +54,23 @@ class ButuhKunciOutlet
 
         if ($request->route()?->getName() === 'web.pengaturan.pin'
             || $request->route()?->getName() === 'web.logout') {
+            return $next($request);
+        }
+
+        // Khusus peran kasir: wajib membuka kunci outlet terlebih dahulu
+        // sebelum mengakses halaman operasional maupun melakukan mutasi.
+        if ($pengguna->isKasir()) {
+            $outletKasir = $pengguna->outlet_id ? (int) $pengguna->outlet_id : null;
+            $sudahBuka = $outletKasir !== null
+                ? KunciOutlet::aktifUntuk($pengguna, $outletKasir)
+                : KunciOutlet::outletAktif($pengguna) !== null;
+
+            if (! $sudahBuka) {
+                return $this->arahkanKeKunci($request, $outletKasir);
+            }
+        }
+
+        if (! in_array($request->method(), ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
             return $next($request);
         }
 
@@ -130,11 +140,11 @@ class ButuhKunciOutlet
         // Karena middleware ini mencegat operasi tulis (POST/PUT/PATCH/DELETE),
         // redirect browser setelah membuka kunci tidak boleh dikirim ke endpoint mutasi itu
         // (browser akan melakukan GET yang menghasilkan 405 MethodNotAllowed).
-        // Utamakan halaman asal (referer) tempat user berada saat memicu aksi.
-        if ($referer && str_starts_with($referer, $baseUrl) && ! str_contains($referer, 'kunci-outlet')) {
-            $tujuan = $referer;
-        } elseif ($request->isMethod('get')) {
+        // Untuk GET, pakai URL tujuan langsung; untuk mutasi, utamakan halaman asal (referer).
+        if ($request->isMethod('get') && ! str_contains($request->fullUrl(), 'kunci-outlet')) {
             $tujuan = $request->fullUrl();
+        } elseif ($referer && str_starts_with($referer, $baseUrl) && ! str_contains($referer, 'kunci-outlet')) {
+            $tujuan = $referer;
         } else {
             $prefix = trim((string) $request->path(), '/');
             $segment = explode('/', $prefix)[0] ?? '';

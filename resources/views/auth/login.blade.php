@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Login Portal Manajemen · Bang Amir Kebab</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="{{ asset('brand/favicon-64.png') }}">
     <meta name="description" content="Masuk ke portal manajemen POS Bang Amir Kebab.">
     @vite(['resources/css/admin.css', 'resources/js/admin.js'])
 </head>

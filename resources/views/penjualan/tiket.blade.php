@@ -4,6 +4,26 @@
 
 @section('content')
 
+@push('styles')
+<style>
+    /* Cetak tiket: yang keluar di kertas HANYA tiket dapurnya — bukan
+       header halaman & tombol "Cetak Tiket". Pola sama dengan struk. */
+    @media print {
+        body * { visibility: hidden !important; }
+        .pos-receipt-box, .pos-receipt-box * { visibility: visible !important; }
+        .pos-receipt-box {
+            position: absolute !important;
+            left: 0;
+            top: 0;
+            background: #ffffff !important;
+            box-shadow: none !important;
+            border: 0 !important;
+        }
+        @page { margin: 4mm; }
+    }
+</style>
+@endpush
+
 <x-pos.page
     title="Tiket Dapur {{ $pesanan->no_struk }}"
     :subtitle="\App\Support\Angka::tanggalWaktu($pesanan->waktu) . ' · ' . \App\Support\Angka::jenisPesanan($pesanan->jenis_pesanan) . ($pesanan->platform_online ? ' · ' . $pesanan->platform_online : '')"

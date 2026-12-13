@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') · POS Bang Amir Kebab</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="{{ asset('brand/favicon-64.png') }}">
     <meta name="description" content="Sistem POS, inventori, dan Payroll untuk outlets Bang Amir Kebab.">
     <meta name="robots" content="noindex, nofollow">
     @vite(['resources/css/admin.css', 'resources/js/admin.js'])

@@ -10,6 +10,29 @@
     $waUrl = "https://wa.me/" . preg_replace('/[^0-9]/', '', $pesanan->no_telepon_pelanggan ?? '') . "?text=" . $waText;
 @endphp
 
+@push('styles')
+<style>
+    /* Cetak struk: yang keluar di kertas HANYA notanya.
+       Halaman ini tetap utuh di layar; aturan di bawah hanya aktif
+       saat dialog print.visibility + posisi absolut membuat struk
+       menempel di kiri-atas kertas tanpa menyisakan ruang kosong
+       dari header tombol yang disembunyikan. */
+    @media print {
+        body * { visibility: hidden !important; }
+        .pos-receipt-box, .pos-receipt-box * { visibility: visible !important; }
+        .pos-receipt-box {
+            position: absolute !important;
+            left: 0;
+            top: 0;
+            background: #ffffff !important;
+            box-shadow: none !important;
+            border: 0 !important;
+        }
+        @page { margin: 4mm; }
+    }
+</style>
+@endpush
+
 <x-pos.page
     :title="'Transaksi ' . ($pesanan->no_struk ?: '#' . $pesanan->id)"
     :subtitle="'Detail penjualan pada ' . \Carbon\Carbon::parse($pesanan->waktu)->translatedFormat('l, d F Y H:i') . ' WIB'"

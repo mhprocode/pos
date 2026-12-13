@@ -9,6 +9,45 @@ use Illuminate\Support\Facades\DB;
 
 class LaporanController extends Controller
 {
+    /**
+     * Parse + normalize rentang tanggal filter kartu metode pembayaran.
+     * Urutan balik (mulai > sampai) ditukar, bukan ditolak.
+     */
+    private function periodeMetode(Request $request): array
+    {
+        $mulai = $request->date('tanggal_mulai');
+        $akhir = $request->date('tanggal_akhir');
+        if ($mulai && $akhir && $mulai->greaterThan($akhir)) {
+            [$mulai, $akhir] = [$akhir, $mulai];
+        }
+
+        return [$mulai, $akhir];
+    }
+
+    /**
+     * Query agregat omset per metode pembayaran — dipakai index() dan
+     * exportExcel() supaya angka halaman dan angka file tidak pernah beda.
+     */
+    private function queryOmsetMetode($selectedOutletId, $tanggalMulai, $tanggalAkhir)
+    {
+        $query = DB::table('v_omset_per_metode_harian');
+        if ($tanggalMulai) {
+            $query->where('tanggal', '>=', $tanggalMulai->toDateString());
+        } else {
+            $query->where('tanggal', '>=', DB::raw('DATE_SUB(CURDATE(), INTERVAL 30 DAY)'));
+        }
+        if ($tanggalAkhir) {
+            $query->where('tanggal', '<=', $tanggalAkhir->toDateString());
+        }
+        if ($selectedOutletId) {
+            $query->where('outlet_id', $selectedOutletId);
+        }
+
+        return $query->selectRaw('metode_bayar, SUM(total) as total, SUM(jumlah_transaksi) as trx')
+            ->groupBy('metode_bayar')
+            ->orderByDesc('total');
+    }
+
     public function index(Request $request)
     {
         $outlets = Outlet::where('aktif', true)->orderBy('nama')->get();
@@ -91,16 +130,18 @@ class LaporanController extends Controller
         }
         $omsetShift = $queryOmsetShift->orderByDesc('tanggal')->get();
 
-        // 4. Omset per Metode Pembayaran (30 Hari Terakhir)
-        $queryMetode = DB::table('v_omset_per_metode_harian')
-            ->where('tanggal', '>=', DB::raw("DATE_SUB(CURDATE(), INTERVAL 30 DAY)"));
-        if ($selectedOutletId) {
-            $queryMetode->where('outlet_id', $selectedOutletId);
-        }
-        $omsetMetode = $queryMetode->selectRaw('metode_bayar, SUM(total) as total, SUM(jumlah_transaksi) as trx')
-            ->groupBy('metode_bayar')
-            ->orderByDesc('total')
-            ->get();
+        // 4. Omset per Metode Pembayaran
+        //
+        // Rentang tanggal bisa diatur owner lewat filter di kartu (tanggal_mulai /
+        // tanggal_akhir). Kalau tidak diisi, tetap default 30 hari terakhir.
+        [$tanggalMulai, $tanggalAkhir] = $this->periodeMetode($request);
+        $omsetMetode = $this->queryOmsetMetode($selectedOutletId, $tanggalMulai, $tanggalAkhir)->get();
+
+        $filterMetode = [
+            'aktif' => $tanggalMulai !== null || $tanggalAkhir !== null,
+            'mulai' => $tanggalMulai?->toDateString(),
+            'akhir' => $tanggalAkhir?->toDateString(),
+        ];
 
         // 5. Produk Terlaris & Margin
         $queryProduk = DB::table('v_produk_terlaris');
@@ -202,6 +243,7 @@ class LaporanController extends Controller
             'omsetBulanan', 
             'omsetShift', 
             'omsetMetode', 
+            'filterMetode',
             'produkTerlaris',
             'omsetHarian',
             'omsetMingguan',
@@ -341,9 +383,46 @@ class LaporanController extends Controller
     {
         $type = $request->query('type', 'laba_rugi');
         $selectedOutletId = $request->query('outlet_id');
-        $filename = "laporan_{$type}_" . date('Y_m_d') . '.xls';
 
-        if ($type === 'kas_shift') {
+        if ($type === 'metode_pembayaran') {
+            // Nama file ikut periode supaya tidak tertukar dengan ekspor lama.
+            [$m, $a] = $this->periodeMetode($request);
+            $labelPeriode = $m || $a
+                ? ($m ? $m->format('d_m_Y') : 'awal') . '_sampai_' . ($a ? $a->format('d_m_Y') : 'kini')
+                : '30_hari_terakhir';
+            $filename = "laporan_metode_pembayaran_{$labelPeriode}.xls";
+        } else {
+            $filename = "laporan_{$type}_" . date('Y_m_d') . '.xls';
+        }
+
+        if ($type === 'metode_pembayaran') {
+            [$tanggalMulai, $tanggalAkhir] = $this->periodeMetode($request);
+            $rows = $this->queryOmsetMetode($selectedOutletId, $tanggalMulai, $tanggalAkhir)->get();
+
+            $periodeTxt = ($tanggalMulai ? $tanggalMulai->format('d/m/Y') : '30 hari terakhir')
+                . ' s/d ' . ($tanggalAkhir ? $tanggalAkhir->format('d/m/Y') : now()->format('d/m/Y'));
+            $outletNama = $selectedOutletId
+                ? (Outlet::find($selectedOutletId)->nama ?? ('Outlet #' . $selectedOutletId))
+                : 'Semua Outlet (Konsolidasian)';
+
+            $html = '<table border="1">'
+                . '<tr><td colspan="3"><b>LAPORAN OMSET PER METODE PEMBAYARAN - BANG AMIR KEBAB</b></td></tr>'
+                . '<tr><td>Periode</td><td colspan="2">' . e($periodeTxt) . '</td></tr>'
+                . '<tr><td>Outlet</td><td colspan="2">' . e($outletNama) . '</td></tr>'
+                . '<tr><td>Dibuat</td><td colspan="2">' . date('d/m/Y H:i') . '</td></tr>'
+                . '<tr><th>Metode Bayar</th><th>Transaksi</th><th>Total Penerimaan</th></tr>';
+            $totalSemua = 0;
+            $trxSemua = 0;
+            foreach ($rows as $r) {
+                $totalSemua += (float) $r->total;
+                $trxSemua += (float) $r->trx;
+                $html .= '<tr><td>' . e(strtoupper($r->metode_bayar)) . '</td>'
+                    . '<td>' . (int) $r->trx . '</td>'
+                    . '<td>' . (float) $r->total . '</td></tr>';
+            }
+            $html .= '<tr><td><b>TOTAL</b></td><td><b>' . (int) $trxSemua . '</b></td><td><b>' . (float) $totalSemua . '</b></td></tr>'
+                . '</table>';
+        } elseif ($type === 'kas_shift') {
             $query = DB::table('v_kas_shift');
             if ($selectedOutletId) $query->where('outlet_id', $selectedOutletId);
             $rows = $query->orderByDesc('tanggal')->orderByDesc('id')->get();

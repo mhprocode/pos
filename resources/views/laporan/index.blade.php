@@ -484,9 +484,51 @@
     <section class="pos-card">
         <div class="pos-card-head">
             <div>
-                <h2 class="pos-card-title">Omset per Metode Pembayaran (30 Hari)</h2>
+                @php
+                    $judulPeriodeMetode = $filterMetode['aktif']
+                        ? '(' . ($filterMetode['mulai']
+                                ? \Carbon\Carbon::parse($filterMetode['mulai'])->format('d/m/Y') : 'awal')
+                            . ' – ' . ($filterMetode['akhir']
+                                ? \Carbon\Carbon::parse($filterMetode['akhir'])->format('d/m/Y') : 'kini') . ')'
+                        : '(30 Hari)';
+                @endphp
+                <h2 class="pos-card-title">Omset per Metode Pembayaran {{ $judulPeriodeMetode }}</h2>
                 <p class="pos-card-sub">Volume dan penerimaan kas per kanal transaksi</p>
             </div>
+            <form action="{{ route('web.laporan.index') }}" method="GET" class="m-0 flex flex-wrap items-end gap-1.5">
+                <input type="hidden" name="outlet_id" value="{{ $selectedOutletId }}">
+                <div>
+                    <label class="pos-label text-[10px] mb-0.5 block" for="metodeMulai">Dari</label>
+                    <input type="date" id="metodeMulai" name="tanggal_mulai" class="pos-input text-xs !py-1.5"
+                           value="{{ $filterMetode['mulai'] }}" max="{{ $filterMetode['akhir'] ?? now()->toDateString() }}">
+                </div>
+                <div>
+                    <label class="pos-label text-[10px] mb-0.5 block" for="metodeAkhir">Sampai</label>
+                    <input type="date" id="metodeAkhir" name="tanggal_akhir" class="pos-input text-xs !py-1.5"
+                           value="{{ $filterMetode['akhir'] }}" min="{{ $filterMetode['mulai'] }}">
+                </div>
+                <button type="submit" class="pos-btn pos-btn-primary pos-btn-sm !py-1.5" title="Terapkan rentang tanggal">
+                    <i class="fa-solid fa-filter" aria-hidden="true"></i>
+                    <span>Terapkan</span>
+                </button>
+                @if($filterMetode['aktif'])
+                    <a href="{{ route('web.laporan.index', array_filter(['outlet_id' => $selectedOutletId])) }}"
+                       class="pos-btn pos-btn-secondary pos-btn-sm !py-1.5" title="Kembali ke 30 hari terakhir">
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                        <span>Reset</span>
+                    </a>
+                @endif
+            </form>
+            <a href="{{ route('web.laporan.excel', array_filter([
+                    'type' => 'metode_pembayaran',
+                    'outlet_id' => $selectedOutletId,
+                    'tanggal_mulai' => $filterMetode['mulai'],
+                    'tanggal_akhir' => $filterMetode['akhir'],
+                ])) }}"
+               class="pos-btn pos-btn-secondary pos-btn-sm !py-1.5 shrink-0" title="Unduh Excel omset per metode pembayaran (periode yang sedang tampil)">
+                <i class="fa-solid fa-file-excel text-emerald-600" aria-hidden="true"></i>
+                <span>Excel</span>
+            </a>
         </div>
 
         <div class="pos-table-wrap">

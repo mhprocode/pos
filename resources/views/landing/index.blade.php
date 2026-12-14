@@ -23,8 +23,15 @@
     <meta name="description" content="Daftar menu dan harga Kebab Bang Amir, lengkap dengan alamat outlet, jam buka, dan nomor telepon. Cek dulu sebelum mampir.">
     <meta name="theme-color" content="#ffffff">
     <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ url()->current() }}">
     <meta property="og:title" content="Kebab Bang Amir — Menu, Harga &amp; Outlet">
     <meta property="og:description" content="Menu, harga, jam buka, dan lokasi outlet Kebab Bang Amir.">
+    <meta property="og:image" content="{{ asset('brand/og-banner.jpg') }}">
+    <meta property="og:image:alt" content="Kebab Bang Amir — Pilihan menu favorit">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Kebab Bang Amir — Menu, Harga &amp; Outlet">
+    <meta name="twitter:description" content="Menu, harga, jam buka, dan lokasi outlet Kebab Bang Amir.">
+    <meta name="twitter:image" content="{{ asset('brand/og-banner.jpg') }}">
     <link rel="icon" type="image/png" sizes="64x64" href="{{ asset('brand/favicon-64.png') }}">
     @vite(['resources/css/landing.css', 'resources/js/landing.js'])
 </head>
@@ -96,7 +103,12 @@
             </div>
 
             <div class="lp-hero-art">
-                <x-landing.tusuk />
+                <img
+                    class="lp-hero-foto"
+                    src="{{ asset('brand/hero-logo.png') }}"
+                    alt="Logo Kebab Bang Amir"
+                    decoding="async"
+                >
 
                 <p class="lp-art-sisi" aria-hidden="true">Menu · Harga · Outlet · Jam buka</p>
 
@@ -129,6 +141,84 @@
             </div>
         </nav>
     @endif
+
+    @php
+        $galeriMenu = [
+            [
+                'berkas' => 'brand/galeri/kebab-spesial-kentang.jpg',
+                'nama' => 'Kebab Spesial & Kentang',
+                'kategori' => 'Kebab',
+                'crop' => false,
+            ],
+            [
+                'berkas' => 'brand/galeri/kebab-daging.jpg',
+                'nama' => 'Kebab Daging',
+                'kategori' => 'Kebab',
+                'crop' => false,
+            ],
+            [
+                'berkas' => 'brand/galeri/kebab-ayam.jpg',
+                'nama' => 'Kebab Ayam',
+                'kategori' => 'Kebab',
+                'crop' => false,
+            ],
+            [
+                'berkas' => 'brand/galeri/kebab-keju.jpg',
+                'nama' => 'Kebab Keju Lumer',
+                'kategori' => 'Kebab',
+                'crop' => false,
+            ],
+            [
+                'berkas' => 'brand/galeri/roti-maryam-original.jpg',
+                'nama' => 'Roti Maryam Original',
+                'kategori' => 'Roti Maryam',
+                'crop' => true,
+            ],
+            [
+                'berkas' => 'brand/galeri/roti-maryam-coklat-keju.jpg',
+                'nama' => 'Roti Maryam Coklat Keju',
+                'kategori' => 'Roti Maryam',
+                'crop' => true,
+            ],
+        ];
+    @endphp
+
+    <section class="lp-seksi lp-seksi--galeri" aria-labelledby="judul-galeri">
+        <div class="lp-bungkus">
+            <div class="lp-galeri-kepala">
+                <div>
+                    <p class="lp-kicker">Sajian kami</p>
+                    <h2 class="lp-seksi-judul" id="judul-galeri">Galeri menu</h2>
+                </div>
+                <p class="lp-seksi-catatan">Ketuk foto untuk memperbesar tampilan.</p>
+            </div>
+
+            <div class="lp-galeri-grid">
+                @foreach($galeriMenu as $foto)
+                    <button type="button"
+                            class="lp-galeri-kartu"
+                            data-foto-buka
+                            data-foto-src="{{ asset($foto['berkas']) }}"
+                            data-foto-nama="{{ $foto['nama'] }}"
+                            data-foto-harga=""
+                            data-foto-kategori="{{ $foto['kategori'] }}"
+                            aria-label="Perbesar foto {{ $foto['nama'] }}">
+                        <span class="lp-galeri-bingkai">
+                            <img class="lp-galeri-foto @if($foto['crop']) lp-galeri-foto--crop @endif"
+                                 src="{{ asset($foto['berkas']) }}"
+                                 alt="{{ $foto['nama'] }}"
+                                 loading="lazy"
+                                 decoding="async">
+                        </span>
+                        <span class="lp-galeri-caption">
+                            <span class="lp-galeri-kategori">{{ $foto['kategori'] }}</span>
+                            <span class="lp-galeri-nama">{{ $foto['nama'] }}</span>
+                        </span>
+                    </button>
+                @endforeach
+            </div>
+        </div>
+    </section>
 
     <section class="lp-seksi lp-seksi--menu" id="menu" aria-labelledby="judul-menu">
         <div class="lp-bungkus lp-menu-dalam">
@@ -292,14 +382,35 @@
         </div>
     </section>
 
-    <section class="lp-catatan" aria-label="Cara memesan">
+    <section class="lp-catatan" aria-label="Cara memesan dan pembayaran">
         <div class="lp-bungkus lp-catatan-dalam">
-            <h2 class="lp-catatan-judul">Pesan langsung di outlet</h2>
-            <p>
-                Halaman ini tidak menerima pesanan online. Fungsinya satu:
-                supaya harga dan jam buka yang kamu baca di sini sama dengan
-                yang ada di toko.
-            </p>
+            <div class="lp-catatan-teks">
+                <h2 class="lp-catatan-judul">Pesan langsung di outlet</h2>
+                <p>
+                    Halaman ini tidak menerima pesanan online. Fungsinya satu:
+                    supaya harga dan jam buka yang kamu baca di sini sama dengan
+                    yang ada di toko.
+                </p>
+                <p>
+                    Di outlet, kami juga menyediakan <strong>pembayaran non-tunai (QRIS)</strong>
+                    supaya transaksi lebih cepat dan praktis.
+                </p>
+            </div>
+
+            <button type="button"
+                    class="lp-catatan-poster"
+                    data-foto-buka
+                    data-foto-src="{{ asset('brand/pembayaran-non-tunai.jpg') }}"
+                    data-foto-nama="Pembayaran Non-Tunai di Outlet"
+                    data-foto-harga=""
+                    data-foto-kategori="Informasi Pembayaran"
+                    aria-label="Perbesar poster pembayaran non-tunai">
+                <img class="lp-catatan-gambar"
+                     src="{{ asset('brand/pembayaran-non-tunai.jpg') }}"
+                     alt="Poster informasi pembayaran non-tunai Kebab Bang Amir"
+                     loading="lazy"
+                     decoding="async">
+            </button>
         </div>
     </section>
 </main>

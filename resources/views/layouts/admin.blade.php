@@ -49,9 +49,9 @@
                 @endif
             @endisset
 
-            <span class="pos-topbar-clock hidden sm:inline-flex" id="jam-hari-ini" title="Tanggal hari ini" data-tanggal="{{ now()->toDateString() }}">
+            <span class="pos-topbar-clock hidden sm:inline-flex" id="jam-hari-ini" title="Tanggal hari ini" data-tanggal="{{ \App\Support\TanggalBisnis::tanggal() }}">
                 <i class="fa-regular fa-calendar" aria-hidden="true"></i>
-                {{ \App\Support\Angka::tanggalPanjang(now()) }}
+                {{ \App\Support\Angka::tanggalPanjang(\App\Support\TanggalBisnis::sekarang()) }}
             </span>
 
             @if($kasirTerkunci)

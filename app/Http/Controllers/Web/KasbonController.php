@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Models\Kasbon;
 use App\Models\Karyawan;
+use App\Models\Kasbon;
 use App\Support\Angka;
 use App\Support\ServerTable;
 use Illuminate\Database\Query\Builder;
@@ -41,24 +41,25 @@ class KasbonController extends Controller
                 countersResolver: function (Builder $query) {
                     $a = ServerTable::agregat(clone $query,
                         "COUNT(*) AS total, COALESCE(SUM(CASE WHEN k.status='belum_lunas' THEN k.jumlah ELSE 0 END),0) AS belum, COALESCE(SUM(k.jumlah),0) AS semua");
+
                     return ['total' => (int) $a->total, 'belum' => (float) $a->belum, 'semua' => (float) $a->semua];
                 },
                 keyColumn: 'k.id',
                 mapRow: fn ($rows) => $rows->map(fn ($r) => [
                     'tanggal' => e(Angka::tanggal($r->tanggal)),
-                    'karyawan' => '<span class="pos-cell-title">' . e($r->karyawan_nama ?? '-') . '</span>',
-                    'jumlah' => '<span class="pos-cell-money">' . e(Angka::rupiah($r->jumlah)) . '</span>',
+                    'karyawan' => '<span class="pos-cell-title">'.e($r->karyawan_nama ?? '-').'</span>',
+                    'jumlah' => '<span class="pos-cell-money">'.e(Angka::rupiah($r->jumlah)).'</span>',
                     'keterangan' => e($r->keterangan ?: '-'),
-                    'status' => '<span class="pos-badge pos-badge-' . ($r->status === 'lunas' ? 'positive' : 'caution') . '">'
-                        . ($r->status === 'lunas' ? 'Lunas' : 'Belum lunas') . '</span>',
+                    'status' => '<span class="pos-badge pos-badge-'.($r->status === 'lunas' ? 'positive' : 'caution').'">'
+                        .($r->status === 'lunas' ? 'Lunas' : 'Belum lunas').'</span>',
                     'aksi' => '<div class="pos-row-actions">'
-                        . ($r->status !== 'lunas'
-                            ? '<form method="POST" action="' . route('web.kasbon.lunasi', $r->id) . '" class="m-0">'
-                              . csrf_field() . '<button type="submit" class="pos-btn pos-btn-primary pos-btn-sm">Lunasi</button></form>' : '')
-                        . '<form method="POST" action="' . route('web.kasbon.destroy', $r->id) . '" class="m-0" data-confirm-delete="kasbon ' . e(Angka::rupiah($r->jumlah)) . '">'
-                        . csrf_field() . method_field('DELETE')
-                        . '<button type="submit" class="pos-btn pos-btn-secondary pos-btn-sm" data-confirm-delete="kasbon ' . e(Angka::rupiah($r->jumlah)) . '"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>'
-                        . '</form></div>',
+                        .($r->status !== 'lunas'
+                            ? '<form method="POST" action="'.route('web.kasbon.lunasi', $r->id).'" class="m-0">'
+                              .csrf_field().'<button type="submit" class="pos-btn pos-btn-primary pos-btn-sm">Lunasi</button></form>' : '')
+                        .'<form method="POST" action="'.route('web.kasbon.destroy', $r->id).'" class="m-0" data-confirm-delete="kasbon '.e(Angka::rupiah($r->jumlah)).'">'
+                        .csrf_field().method_field('DELETE')
+                        .'<button type="submit" class="pos-btn pos-btn-secondary pos-btn-sm" data-confirm-delete="kasbon '.e(Angka::rupiah($r->jumlah)).'"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>'
+                        .'</form></div>',
                 ])->all(),
             );
         });
@@ -66,6 +67,10 @@ class KasbonController extends Controller
 
     public function store(Request $request)
     {
+        if ($request->has('jumlah')) {
+            $request->merge(['jumlah' => $this->cleanNumber($request->input('jumlah'))]);
+        }
+
         $validated = $request->validate([
             'karyawan_id' => 'required|exists:karyawan,id',
             'tanggal' => 'required|date',

@@ -13,6 +13,7 @@ use App\Support\ServerTable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Transfer bahan antar outlet.
@@ -175,6 +176,16 @@ class TransferStokController extends Controller
 
     public function store(Request $request)
     {
+        $jumlahInput = $request->input('jumlah');
+        if (is_array($jumlahInput)) {
+            foreach ($jumlahInput as $i => $val) {
+                if ($val !== null && $val !== '') {
+                    $jumlahInput[$i] = $this->cleanDecimal($val);
+                }
+            }
+            $request->merge(['jumlah' => $jumlahInput]);
+        }
+
         $validated = $request->validate([
             'outlet_asal_id' => 'required|integer|exists:outlet,id',
             'outlet_tujuan_id' => 'required|integer|exists:outlet,id|different:outlet_asal_id',
@@ -321,7 +332,7 @@ class TransferStokController extends Controller
         }
 
         try {
-            DB::statement('CALL sp_proses_transfer(?, ?)', [$transfer->id, auth()->id()]);
+            DatabaseProcedureService::statement('CALL sp_proses_transfer(?, ?)', [$transfer->id, auth()->id()]);
 
             $transfer->refresh();
 
@@ -342,6 +353,11 @@ class TransferStokController extends Controller
 
             return redirect()->route('web.transfer.show', $transfer->id)
                 ->with('sukses', "Transfer {$transfer->kode} berhasil diproses. Stok sudah berpindah.");
+        } catch (ValidationException $e) {
+            $data = $e->getResponse()?->getData(true);
+            $pesan = is_array($data) && isset($data['pesan']) ? $data['pesan'] : 'Gagal memproses transfer stok.';
+
+            return back()->with('error', $pesan);
         } catch (\Exception $e) {
             return back()->with('error', $this->dbProc->mapErrorMessage($e));
         }

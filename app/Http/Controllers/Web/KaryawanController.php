@@ -4,15 +4,21 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Absensi;
+use App\Models\Bonus;
+use App\Models\JadwalKaryawan;
 use App\Models\Karyawan;
 use App\Models\Outlet;
 use App\Models\Penggajian;
+use App\Models\PenggajianDetail;
+use App\Models\Shift;
 use App\Services\DatabaseProcedureService;
 use App\Support\Angka;
 use App\Support\JejakAudit;
 use App\Support\ServerTable;
+use App\Support\TanggalBisnis;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class KaryawanController extends Controller
@@ -90,34 +96,34 @@ class KaryawanController extends Controller
                 },
                 keyColumn: 'k.id',
                 mapRow: fn ($rows) => $rows->map(fn ($r) => [
-                    'nama' => '<span class="pos-cell-title">' . e($r->nama) . '</span>'
-                        . '<div class="pos-cell-sub">' . e($r->nip ?: 'Tanpa NIP') . '</div>',
-                    'outlet' => '<span class="nowrap">' . e($r->outlet_nama ?: '-') . '</span>',
-                    'jabatan' => '<span class="pos-badge pos-badge-neutral">' . e($r->jabatan) . '</span>',
-                    'gaji' => '<span class="pos-cell-money">' . e(Angka::rupiah($r->gaji_pokok)) . '</span>'
-                        . '<div class="pos-cell-sub">' . e(ucfirst(str_replace('_', ' ', (string) $r->tipe_gaji))) . '</div>',
-                    'hadir' => '<span class="pos-cell-money">' . e(Angka::angka($r->hari_hadir ?? 0)) . ' hari</span>'
-                        . '<div class="pos-cell-sub' . (($r->alpha ?? 0) > 0 ? ' text-[var(--negative-700)]' : '') . '">'
-                        . e(Angka::angka($r->alpha ?? 0)) . ' alpha</div>',
-                    'status' => '<span class="pos-badge pos-badge-' . ($r->status === 'aktif' ? 'positive' : 'neutral') . '">'
-                        . '<i class="pos-badge-dot" aria-hidden="true"></i>' . e(ucfirst($r->status)) . '</span>',
+                    'nama' => '<span class="pos-cell-title">'.e($r->nama).'</span>'
+                        .'<div class="pos-cell-sub">'.e($r->nip ?: 'Tanpa NIP').'</div>',
+                    'outlet' => '<span class="nowrap">'.e($r->outlet_nama ?: '-').'</span>',
+                    'jabatan' => '<span class="pos-badge pos-badge-neutral">'.e($r->jabatan).'</span>',
+                    'gaji' => '<span class="pos-cell-money">'.e(Angka::rupiah($r->gaji_pokok)).'</span>'
+                        .'<div class="pos-cell-sub">'.e(ucfirst(str_replace('_', ' ', (string) $r->tipe_gaji))).'</div>',
+                    'hadir' => '<span class="pos-cell-money">'.e(Angka::angka($r->hari_hadir ?? 0)).' hari</span>'
+                        .'<div class="pos-cell-sub'.(($r->alpha ?? 0) > 0 ? ' text-[var(--negative-700)]' : '').'">'
+                        .e(Angka::angka($r->alpha ?? 0)).' alpha</div>',
+                    'status' => '<span class="pos-badge pos-badge-'.($r->status === 'aktif' ? 'positive' : 'neutral').'">'
+                        .'<i class="pos-badge-dot" aria-hidden="true"></i>'.e(ucfirst($r->status)).'</span>',
                     'aksi' => '<div class="pos-row-actions">'
-                        . '<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-edit-karyawan=\''
-                        . json_encode([
+                        .'<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-edit-karyawan=\''
+                        .json_encode([
                             'id' => (int) $r->id,
                             'nip' => $r->nip,
                             'nama' => $r->nama,
                             'outlet_id' => $r->outlet_id,
                             'jabatan' => $r->jabatan,
                             'no_telepon' => $r->no_telepon,
-                            'tanggal_masuk' => $r->tanggal_masuk ? \Illuminate\Support\Carbon::parse($r->tanggal_masuk)->format('Y-m-d') : '',
+                            'tanggal_masuk' => $r->tanggal_masuk ? Carbon::parse($r->tanggal_masuk)->format('Y-m-d') : '',
                             'tipe_gaji' => $r->tipe_gaji,
                             'gaji_pokok' => (float) $r->gaji_pokok,
                             'tarif_lembur' => (float) $r->tarif_lembur_per_jam,
                             'status' => $r->status,
-                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . '\' title="Edit karyawan">'
-                        . '<i class="fa-solid fa-pen" aria-hidden="true"></i></button>'
-                        . '</div>',
+                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP).'\' title="Edit karyawan">'
+                        .'<i class="fa-solid fa-pen" aria-hidden="true"></i></button>'
+                        .'</div>',
                 ])->all(),
             );
         });
@@ -127,7 +133,7 @@ class KaryawanController extends Controller
     public function dataAbsensi(Request $request)
     {
         return ServerTable::respond($request, function () use ($request) {
-            $tanggal = (string) $request->input('tanggal', now()->toDateString());
+            $tanggal = (string) $request->input('tanggal', TanggalBisnis::tanggal());
 
             $q = DB::table('absensi as a')
                 ->join('karyawan as k', 'k.id', '=', 'a.karyawan_id')
@@ -146,7 +152,7 @@ class KaryawanController extends Controller
             } elseif ($request->filled('outlet_id')) {
                 $q->where('a.outlet_id', (int) $request->input('outlet_id'));
             }
-            if ($request->filled('status') && in_array($request->input('status'), ['hadir', 'izin', 'sakit', 'alpha', 'libur'], true)) {
+            if ($request->filled('status') && in_array($request->input('status'), ['hadir', 'telat', 'izin', 'sakit', 'cuti', 'alpha', 'libur'], true)) {
                 $q->where('a.status', $request->input('status'));
             }
 
@@ -162,12 +168,12 @@ class KaryawanController extends Controller
                 countersResolver: function (Builder $query) {
                     $a = ServerTable::agregat(clone $query, "
                             COUNT(*) AS total,
-                            SUM(CASE WHEN a.status = 'hadir' THEN 1 ELSE 0 END) AS hadir,
+                            SUM(CASE WHEN a.status IN ('hadir', 'telat') THEN 1 ELSE 0 END) AS hadir,
                             SUM(CASE WHEN a.status = 'izin' THEN 1 ELSE 0 END) AS izin,
                             SUM(CASE WHEN a.status = 'sakit' THEN 1 ELSE 0 END) AS sakit,
                             SUM(CASE WHEN a.status = 'alpha' THEN 1 ELSE 0 END) AS alpha,
-                            SUM(CASE WHEN a.status = 'hadir' AND a.clock_out IS NULL THEN 1 ELSE 0 END) AS belum_pulang,
-                            COALESCE(SUM(CASE WHEN a.status = 'hadir' THEN a.durasi_menit ELSE 0 END), 0) AS menit_kerja
+                            SUM(CASE WHEN a.status IN ('hadir', 'telat') AND a.clock_out IS NULL THEN 1 ELSE 0 END) AS belum_pulang,
+                            COALESCE(SUM(CASE WHEN a.status IN ('hadir', 'telat') THEN a.durasi_menit ELSE 0 END), 0) AS menit_kerja
                         ");
 
                     return [
@@ -182,20 +188,20 @@ class KaryawanController extends Controller
                 },
                 keyColumn: 'a.id',
                 mapRow: fn ($rows) => $rows->map(fn ($r) => [
-                    'nama' => '<span class="pos-cell-title">' . e($r->karyawan_nama) . '</span>'
-                        . '<div class="pos-cell-sub">' . e($r->outlet_nama ?: '-') . '</div>',
-                    'shift' => '<span class="nowrap">' . e($r->shift_nama ?: '-') . '</span>',
-                    'clock_in' => $r->clock_in ? '<span class="pos-cell-money">' . e(Angka::jam($r->clock_in)) . '</span>' : '-',
-                    'clock_out' => $r->clock_out ? '<span class="pos-cell-money">' . e(Angka::jam($r->clock_out)) . '</span>' : '<span class="text-[var(--fg-subtle)]">Belum pulang</span>',
-                    'durasi' => '<span class="pos-cell-money">' . e(number_format(((float) $r->durasi_menit) / 60, 1, ',', '.')) . ' jam</span>'
-                        . (($r->menit_telat ?? 0) > 0 ? '<div class="pos-cell-sub text-[var(--caution-800)]">Terlambat ' . e(Angka::angka($r->menit_telat)) . ' mnt</div>' : ''),
-                    'status' => '<span class="pos-badge pos-badge-' . match ($r->status) {
+                    'nama' => '<span class="pos-cell-title">'.e($r->karyawan_nama).'</span>'
+                        .'<div class="pos-cell-sub">'.e($r->outlet_nama ?: '-').'</div>',
+                    'shift' => '<span class="nowrap">'.e($r->shift_nama ?: '-').'</span>',
+                    'clock_in' => $r->clock_in ? '<span class="pos-cell-money">'.e(Angka::jam($r->clock_in)).'</span>' : '-',
+                    'clock_out' => $r->clock_out ? '<span class="pos-cell-money">'.e(Angka::jam($r->clock_out)).'</span>' : '<span class="text-[var(--fg-subtle)]">Belum pulang</span>',
+                    'durasi' => '<span class="pos-cell-money">'.e(number_format(((float) $r->durasi_menit) / 60, 1, ',', '.')).' jam</span>'
+                        .(($r->menit_telat ?? 0) > 0 ? '<div class="pos-cell-sub text-[var(--caution-800)]">Terlambat '.e(Angka::angka($r->menit_telat)).' mnt</div>' : ''),
+                    'status' => '<span class="pos-badge pos-badge-'.match ($r->status) {
                         'hadir' => 'positive',
                         'izin' => 'info',
                         'sakit' => 'caution',
                         'alpha' => 'negative',
                         default => 'neutral',
-                    } . '"><i class="pos-badge-dot" aria-hidden="true"></i>' . e(ucfirst((string) $r->status)) . '</span>',
+                    }.'"><i class="pos-badge-dot" aria-hidden="true"></i>'.e(ucfirst((string) $r->status)).'</span>',
                 ])->all(),
             );
         });
@@ -270,7 +276,7 @@ class KaryawanController extends Controller
 
         $validated = $request->validate([
             'outlet_id' => 'required|exists:outlet,id',
-            'nip' => 'nullable|string|max:30|unique:karyawan,nip,' . $karyawan->id . ',id',
+            'nip' => 'nullable|string|max:30|unique:karyawan,nip,'.$karyawan->id.',id',
             'nama' => 'required|string|max:100',
             'jabatan' => 'required|string|max:50',
             'no_telepon' => 'nullable|string|max:20',
@@ -295,6 +301,7 @@ class KaryawanController extends Controller
         $requestedOutletId = $request->query('outlet_id');
         if ($requestedOutletId && ! $user->canAccessOutlet((int) $requestedOutletId)) {
             $fallback = $user->isKasir() ? route('web.pos.index') : route('web.dashboard');
+
             return redirect()->to($fallback)->with('error', 'Anda tidak memiliki akses ke outlet tersebut.');
         }
 
@@ -307,19 +314,19 @@ class KaryawanController extends Controller
             : Outlet::where('aktif', true)->orderBy('nama')->get();
 
         $shifts = ($user && $user->isKasir())
-            ? \App\Models\Shift::where('outlet_id', $user->outlet_id)->orderBy('jam_mulai')->get()
-            : \App\Models\Shift::all();
+            ? Shift::where('outlet_id', $user->outlet_id)->orderBy('jam_mulai')->get()
+            : Shift::all();
 
         $karyawanList = ($user && $user->isKasir())
             ? Karyawan::where('outlet_id', $user->outlet_id)->where('status', 'aktif')->orderBy('nama')->get()
             : Karyawan::where('status', 'aktif')->orderBy('nama')->get();
 
-        $tanggal = (string) $request->query('tanggal', now()->toDateString());
+        $tanggal = (string) $request->query('tanggal', TanggalBisnis::tanggal());
 
         // Jadwal hari ini (ABS-02) tetap dimuat penuh: ukurannya kecil
         // (jumlah karyawan per hari) dan dipakai sebagai daftar master,
         // bukan tabel yang perlu server-side.
-        $jadwalQuery = \App\Models\JadwalKaryawan::with(['karyawan', 'outlet', 'shift'])
+        $jadwalQuery = JadwalKaryawan::with(['karyawan', 'outlet', 'shift'])
             ->whereDate('tanggal', $tanggal);
         if ($selectedOutletId) {
             $jadwalQuery->where('outlet_id', $selectedOutletId);
@@ -342,7 +349,7 @@ class KaryawanController extends Controller
 
         $karyawan = Karyawan::findOrFail($validated['karyawan_id']);
 
-        \App\Models\JadwalKaryawan::updateOrCreate(
+        JadwalKaryawan::updateOrCreate(
             [
                 'karyawan_id' => $validated['karyawan_id'],
                 'tanggal' => $validated['tanggal'],
@@ -365,7 +372,7 @@ class KaryawanController extends Controller
      */
     public function updateJadwal(Request $request, $id)
     {
-        $jadwal = \App\Models\JadwalKaryawan::findOrFail($id);
+        $jadwal = JadwalKaryawan::findOrFail($id);
 
         $validated = $request->validate([
             'shift_id' => 'required|exists:shift,id',
@@ -376,7 +383,7 @@ class KaryawanController extends Controller
         // Bentrok harus dicek PERSIS seperti UNIQUE (karyawan_id, tanggal,
         // shift_id) di database. Satu karyawan boleh punya dua shift di hari
         // yang sama (pagi + malam) — itu wajar untuk warung yang buka 2 sift.
-        $bentrok = \App\Models\JadwalKaryawan::where('karyawan_id', $jadwal->karyawan_id)
+        $bentrok = JadwalKaryawan::where('karyawan_id', $jadwal->karyawan_id)
             ->where('tanggal', $validated['tanggal'])
             ->where('shift_id', $validated['shift_id'])
             ->where('id', '!=', $jadwal->id)
@@ -392,17 +399,18 @@ class KaryawanController extends Controller
 
     public function destroyJadwal($id)
     {
-        \App\Models\JadwalKaryawan::where('id', $id)->delete();
+        JadwalKaryawan::where('id', $id)->delete();
 
         return back()->with('sukses', 'Jadwal shift berhasil dihapus.');
     }
 
     public function tandaiAlpha(Request $request)
     {
-        $tanggal = $request->input('tanggal', date('Y-m-d'));
+        $tanggal = $request->input('tanggal', TanggalBisnis::tanggal());
 
         try {
-            DB::statement("CALL sp_tandai_alpha(?)", [$tanggal]);
+            DB::statement('CALL sp_tandai_alpha(?)', [$tanggal]);
+
             return back()->with('sukses', "Pemeriksaan absensi selesai. Karyawan yang terjadwal namun tidak hadir pada tanggal $tanggal telah ditandai Alpha.");
         } catch (\Exception $e) {
             return back()->with('error', $this->dbProc->mapErrorMessage($e));
@@ -415,8 +423,8 @@ class KaryawanController extends Controller
             'karyawan_id' => 'required|exists:karyawan,id',
             'tanggal' => 'required|date',
             'shift_id' => 'required|exists:shift,id',
-            'clock_in' => 'nullable|string',
-            'clock_out' => 'nullable|string',
+            'clock_in' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'clock_out' => ['nullable', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'status' => 'required|in:hadir,telat,izin,sakit,cuti,alpha,libur',
             'catatan' => 'required|string|max:255',
         ]);
@@ -424,8 +432,19 @@ class KaryawanController extends Controller
         $user = auth()->user();
         $kar = Karyawan::findOrFail($validated['karyawan_id']);
 
-        $jamIn = !empty($validated['clock_in']) ? ($validated['tanggal'] . ' ' . $validated['clock_in'] . (strlen($validated['clock_in']) == 5 ? ':00' : '')) : null;
-        $jamOut = !empty($validated['clock_out']) ? ($validated['tanggal'] . ' ' . $validated['clock_out'] . (strlen($validated['clock_out']) == 5 ? ':00' : '')) : null;
+        $jamIn = ! empty($validated['clock_in']) ? ($validated['tanggal'].' '.$validated['clock_in'].(strlen($validated['clock_in']) == 5 ? ':00' : '')) : null;
+        $jamOut = ! empty($validated['clock_out']) ? ($validated['tanggal'].' '.$validated['clock_out'].(strlen($validated['clock_out']) == 5 ? ':00' : '')) : null;
+        $durasiMenit = 0;
+
+        if ($jamIn && $jamOut) {
+            $dtIn = Carbon::parse($jamIn);
+            $dtOut = Carbon::parse($jamOut);
+            if ($dtOut->lt($dtIn)) {
+                $dtOut->addDay();
+                $jamOut = $dtOut->format('Y-m-d H:i:s');
+            }
+            $durasiMenit = (int) $dtIn->diffInMinutes($dtOut);
+        }
 
         Absensi::updateOrCreate(
             [
@@ -437,8 +456,9 @@ class KaryawanController extends Controller
                 'outlet_id' => $kar->outlet_id,
                 'clock_in' => $jamIn,
                 'clock_out' => $jamOut,
+                'durasi_menit' => $durasiMenit,
                 'status' => $validated['status'],
-                'catatan' => $validated['catatan'] . ' (Input Manual Admin)',
+                'catatan' => $validated['catatan'].' (Input Manual Admin)',
                 'diinput_oleh' => $user->id,
             ]
         );
@@ -463,18 +483,26 @@ class KaryawanController extends Controller
             'keterangan' => 'nullable|string|max:255',
         ]);
 
+        $sudahAda = Penggajian::where('periode_mulai', $validated['periode_mulai'])
+            ->where('periode_selesai', $validated['periode_selesai'])
+            ->exists();
+        if ($sudahAda) {
+            return back()->withInput()->with('error', 'Penggajian untuk rentang periode tersebut sudah dibuat.');
+        }
+
         $user = auth()->user();
 
         $gaji = Penggajian::create([
             'periode_mulai' => $validated['periode_mulai'],
             'periode_selesai' => $validated['periode_selesai'],
-            'keterangan' => $validated['keterangan'] ?? ('Gaji ' . date('F Y', strtotime($validated['periode_mulai']))),
+            'keterangan' => $validated['keterangan'] ?? ('Gaji '.date('F Y', strtotime($validated['periode_mulai']))),
             'status' => 'draft',
             'dibuat_oleh' => $user->id,
         ]);
 
         try {
-            DB::statement("CALL sp_hitung_penggajian(?)", [$gaji->id]);
+            DB::statement('CALL sp_hitung_penggajian(?)', [$gaji->id]);
+
             return redirect()->route('web.karyawan.penggajian.show', $gaji->id)
                 ->with('sukses', 'Draft penggajian berhasil dibuat dan dikalkulasi.');
         } catch (\Exception $e) {
@@ -494,13 +522,13 @@ class KaryawanController extends Controller
             ->where('penggajian_id', $id)
             ->get();
 
-        $bonuses = \App\Models\Bonus::with('karyawan')
+        $bonuses = Bonus::with('karyawan')
             ->where(function ($q) use ($penggajian) {
                 $q->where('penggajian_id', $penggajian->id)
-                  ->orWhere(function ($sub) use ($penggajian) {
-                      $sub->whereNull('penggajian_id')
-                          ->whereBetween('tanggal', [$penggajian->periode_mulai, $penggajian->periode_selesai]);
-                  });
+                    ->orWhere(function ($sub) use ($penggajian) {
+                        $sub->whereNull('penggajian_id')
+                            ->whereBetween('tanggal', [$penggajian->periode_mulai, $penggajian->periode_selesai]);
+                    });
             })
             ->get();
 
@@ -533,11 +561,11 @@ class KaryawanController extends Controller
             'catatan' => 'nullable|string|max:255',
         ]);
 
-        $sebelum = \App\Models\PenggajianDetail::where('penggajian_id', $id)
+        $sebelum = PenggajianDetail::where('penggajian_id', $id)
             ->where('id', $detailId)
             ->first(['id', 'tunjangan', 'potongan_lain', 'bonus_manual', 'catatan']);
 
-        \App\Models\PenggajianDetail::where('penggajian_id', $id)
+        PenggajianDetail::where('penggajian_id', $id)
             ->where('id', $detailId)
             ->update([
                 'tunjangan' => $validated['tunjangan'] ?? 0,
@@ -572,7 +600,7 @@ class KaryawanController extends Controller
     public function cetakSlipGaji($id, $detailId)
     {
         $penggajian = Penggajian::findOrFail($id);
-        $detail = \App\Models\PenggajianDetail::with(['karyawan', 'outlet'])->findOrFail($detailId);
+        $detail = PenggajianDetail::with(['karyawan', 'outlet'])->findOrFail($detailId);
 
         return view('karyawan.slip-gaji-print', compact('penggajian', 'detail'));
     }
@@ -582,20 +610,20 @@ class KaryawanController extends Controller
         $penggajian = Penggajian::findOrFail($id);
         $slipGaji = DB::table('v_slip_gaji')->where('penggajian_id', $id)->get();
 
-        $filename = "rekap_gaji_periode_" . $penggajian->periode_mulai->format('Y_m_d') . ".csv";
+        $filename = 'rekap_gaji_periode_'.$penggajian->periode_mulai->format('Y_m_d').'.csv';
 
         $headers = [
-            "Content-type" => "text/csv",
-            "Content-Disposition" => "attachment; filename=$filename",
-            "Pragma" => "no-cache",
-            "Cache-Control" => "must-revalidate, post-check=0, pre-check=0",
-            "Expires" => "0"
+            'Content-type' => 'text/csv',
+            'Content-Disposition' => "attachment; filename=$filename",
+            'Pragma' => 'no-cache',
+            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires' => '0',
         ];
 
         $callback = function () use ($slipGaji, $penggajian) {
             $handle = fopen('php://output', 'w');
             fputcsv($handle, ['LAPORAN GAJI KARYAWAN - BANG AMIR KEBAB']);
-            fputcsv($handle, ['Periode', $penggajian->periode_mulai->format('d/m/Y') . ' - ' . $penggajian->periode_selesai->format('d/m/Y')]);
+            fputcsv($handle, ['Periode', $penggajian->periode_mulai->format('d/m/Y').' - '.$penggajian->periode_selesai->format('d/m/Y')]);
             fputcsv($handle, ['Status', strtoupper($penggajian->status)]);
             fputcsv($handle, []);
             fputcsv($handle, ['NIP', 'Nama Karyawan', 'Jabatan', 'Outlet', 'Hadir (Hari)', 'Gaji Pokok', 'Lembur', 'Tunjangan', 'Bonus', 'Pot. Telat', 'Pot. Alpha', 'Pot. Lain', 'Gaji Bersih']);
@@ -631,7 +659,8 @@ class KaryawanController extends Controller
         }
 
         try {
-            DB::statement("CALL sp_hitung_penggajian(?)", [$id]);
+            DB::statement('CALL sp_hitung_penggajian(?)', [$id]);
+
             return back()->with('sukses', 'Perhitungan penggajian berhasil diperbarui.');
         } catch (\Exception $e) {
             return back()->with('error', $this->dbProc->mapErrorMessage($e));
@@ -646,7 +675,7 @@ class KaryawanController extends Controller
         }
 
         try {
-            DB::statement("CALL sp_finalkan_penggajian(?)", [$id]);
+            DB::statement('CALL sp_finalkan_penggajian(?)', [$id]);
 
             // Finalisasi tidak bisa dibatalkan, jadi siapa yang menekan
             // tombolnya harus tercatat.
@@ -678,9 +707,10 @@ class KaryawanController extends Controller
                 DB::table('penggajian_detail')->where('penggajian_id', $id)->delete();
                 $penggajian->delete();
             });
+
             return redirect()->route('web.karyawan.penggajian')->with('sukses', 'Draft periode penggajian berhasil dihapus.');
         } catch (\Exception $e) {
-            return back()->with('error', 'Gagal menghapus draft penggajian: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menghapus draft penggajian: '.$e->getMessage());
         }
     }
 
@@ -694,12 +724,13 @@ class KaryawanController extends Controller
 
         if ($hasAbsensi || $hasGaji || $hasUser) {
             $karyawan->update(['status' => 'nonaktif']);
+
             return redirect()->route('web.karyawan.index')
                 ->with('sukses', 'Karyawan memiliki riwayat absensi, penggajian, atau akun pengguna. Status berhasil diubah menjadi Nonaktif.');
         }
 
         DB::transaction(function () use ($karyawan, $id) {
-            \App\Models\JadwalKaryawan::where('karyawan_id', $id)->delete();
+            JadwalKaryawan::where('karyawan_id', $id)->delete();
             $karyawan->delete();
         });
 
@@ -708,6 +739,10 @@ class KaryawanController extends Controller
 
     public function storeBonus(Request $request)
     {
+        if ($request->has('jumlah')) {
+            $request->merge(['jumlah' => $this->cleanNumber($request->input('jumlah'))]);
+        }
+
         $validated = $request->validate([
             'karyawan_id' => 'required|exists:karyawan,id',
             'tanggal' => 'required|date',
@@ -718,7 +753,7 @@ class KaryawanController extends Controller
 
         $validated['dibuat_oleh'] = auth()->id();
 
-        $bonus = \App\Models\Bonus::create($validated);
+        $bonus = Bonus::create($validated);
 
         JejakAudit::catat(
             'karyawan.bonus',
@@ -730,9 +765,9 @@ class KaryawanController extends Controller
         );
 
         // Jika dicatat dari dalam draft penggajian, jalankan hitung ulang otomatis
-        if (!empty($validated['penggajian_id'])) {
+        if (! empty($validated['penggajian_id'])) {
             try {
-                DB::statement("CALL sp_hitung_penggajian(?)", [$validated['penggajian_id']]);
+                DB::statement('CALL sp_hitung_penggajian(?)', [$validated['penggajian_id']]);
             } catch (\Exception $e) {
                 // Abaikan jika ada peringatan non-kritis
             }
@@ -743,7 +778,7 @@ class KaryawanController extends Controller
 
     public function destroyBonus($id)
     {
-        $bonus = \App\Models\Bonus::findOrFail($id);
+        $bonus = Bonus::findOrFail($id);
 
         if ($bonus->penggajian && $bonus->penggajian->status === 'final') {
             return back()->with('error', 'Bonus tidak dapat dihapus karena periode penggajian sudah difinalkan.');
@@ -754,7 +789,7 @@ class KaryawanController extends Controller
 
         if ($penggajianId) {
             try {
-                DB::statement("CALL sp_hitung_penggajian(?)", [$penggajianId]);
+                DB::statement('CALL sp_hitung_penggajian(?)', [$penggajianId]);
             } catch (\Exception $e) {
                 // Abaikan jika ada peringatan non-kritis
             }

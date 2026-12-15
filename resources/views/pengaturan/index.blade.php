@@ -87,6 +87,10 @@
             aria-controls="tabBonus" aria-selected="false" data-tab-target="tabBonus">
         <i class="fa-solid fa-gift" aria-hidden="true"></i> Aturan Bonus Omset
     </button>
+    <button type="button" class="pos-tab" role="tab" id="tabBtnGaleri" tabindex="-1"
+            aria-controls="tabGaleri" aria-selected="false" data-tab-target="tabGaleri">
+        <i class="fa-solid fa-images" aria-hidden="true"></i> Galeri Landing
+    </button>
 </div>
 
 {{-- ================= TAB 1: OUTLET CABANG ================= --}}
@@ -756,6 +760,99 @@
         </div>
     </div>
 </section>
+
+{{-- ================= TAB 7: GALERI LANDING PAGE ================= --}}
+<section id="tabGaleri" class="pos-tabpanel" role="tabpanel"
+         aria-labelledby="tabBtnGaleri" tabindex="0" hidden>
+    <div class="pos-card">
+        <div class="pos-card-head">
+            <div>
+                <h2 class="pos-card-title">Galeri Menu Halaman Depan</h2>
+                <p class="pos-card-sub">Foto pada bagian "Sajian kami — Galeri menu" di beranda publik (khusus Owner).</p>
+            </div>
+            <button type="button" class="pos-btn pos-btn-primary pos-btn-sm" data-modal-open="modalTambahGaleri">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Foto Galeri
+            </button>
+        </div>
+
+        <div class="pos-table-wrap">
+            <table class="pos-table">
+                <thead>
+                    <tr>
+                        <th>Urutan</th>
+                        <th>Foto</th>
+                        <th>Judul Sajian</th>
+                        <th>Kategori</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($galeriList as $g)
+                        @php
+                            $payloadGaleri = [
+                                'id' => $g->id,
+                                'judul' => $g->judul,
+                                'kategori' => $g->kategori,
+                                'urutan' => $g->urutan,
+                                'crop' => $g->crop ? '1' : '0',
+                                'aktif' => $g->aktif ? '1' : '0',
+                            ];
+                        @endphp
+                        <tr>
+                            <td class="num font-semibold">{{ $g->urutan }}</td>
+                            <td>
+                                <img src="{{ $g->foto_url }}" alt="{{ $g->judul }}"
+                                     class="w-16 h-12 object-cover rounded-lg border border-[var(--border)]">
+                            </td>
+                            <td class="font-semibold text-[var(--fg)]">{{ $g->judul }}</td>
+                            <td><span class="pos-badge pos-badge-neutral">{{ $g->kategori }}</span></td>
+                            <td class="text-center">
+                                <span class="pos-badge {{ $g->aktif ? 'pos-badge-positive' : 'pos-badge-neutral' }}">
+                                    {{ $g->aktif ? 'Tampil' : 'Disembunyikan' }}
+                                </span>
+                            </td>
+                            <td class="text-right">
+                                <div class="pos-row-actions">
+                                    <form action="{{ route('web.pengaturan.galeri.toggle', $g->id) }}" method="POST" class="m-0">
+                                        @csrf
+                                        <button type="submit" class="pos-btn pos-btn-secondary pos-btn-sm">
+                                            {{ $g->aktif ? 'Sembunyikan' : 'Tampilkan' }}
+                                        </button>
+                                    </form>
+                                    <button type="button" class="pos-btn pos-btn-secondary pos-btn-sm"
+                                            data-edit-galeri='@json($payloadGaleri)'
+                                            aria-label="Edit galeri {{ $g->judul }}">
+                                        <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Edit
+                                    </button>
+                                    <form action="{{ route('web.pengaturan.galeri.destroy', $g->id) }}" method="POST"
+                                          class="m-0" data-confirm-delete="foto galeri &quot;{{ $g->judul }}&quot;">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="pos-btn pos-btn-danger pos-btn-sm pos-btn-icon"
+                                                aria-label="Hapus galeri {{ $g->judul }}">
+                                            <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6">
+                                <div class="pos-empty">
+                                    <div class="pos-empty-icon"><i class="fa-solid fa-images" aria-hidden="true"></i></div>
+                                    <p class="pos-empty-title">Belum ada foto galeri</p>
+                                    <p class="pos-empty-hint">Tambahkan foto sajian terbaik agar tampil di beranda publik.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
 {{-- ================= MODAL: TAMBAH OUTLET ================= --}}
 <x-pos.modal id="modalTambahOutlet" title="Tambah Outlet Cabang" size="pos-modal-lg"
              subtitle="Shift standar, ketersediaan menu, dan inventori bahan outlet baru dibuat otomatis."
@@ -1339,8 +1436,95 @@
             'actionBase' => url('/pengaturan/outlet') . '/',
             'actionSuffix' => '/jam-operasional',
         ],
+        'modalEditGaleri' => [
+            'attr' => 'data-edit-galeri',
+            'actionBase' => url('/pengaturan/galeri') . '/',
+            'fields' => [
+                'eg-judul' => 'judul',
+                'eg-kategori' => 'kategori',
+                'eg-urutan' => 'urutan',
+                'eg-crop' => 'crop',
+                'eg-aktif' => 'aktif',
+            ],
+        ],
     ];
 @endphp
+
+<x-pos.modal id="modalTambahGaleri" title="Tambah Foto Galeri Landing" size="pos-modal-md"
+             :action="route('web.pengaturan.galeri.store')" enctype="multipart/form-data" validate>
+    <x-slot:body>
+        <div class="pos-grid">
+            <div class="pos-field pos-col-12">
+                <label class="pos-label" for="tg-judul">Judul Sajian <span class="req">*</span></label>
+                <input type="text" id="tg-judul" name="judul" class="pos-input" placeholder="Mis. Kebab Spesial Keju" required maxlength="100">
+            </div>
+            <div class="pos-field pos-col-8">
+                <label class="pos-label" for="tg-kategori">Kategori <span class="req">*</span></label>
+                <input type="text" id="tg-kategori" name="kategori" class="pos-input" placeholder="Mis. Kebab / Roti Maryam" required maxlength="60">
+            </div>
+            <div class="pos-field pos-col-4">
+                <label class="pos-label" for="tg-urutan">Urutan</label>
+                <input type="number" id="tg-urutan" name="urutan" class="pos-input" value="{{ ($galeriList->max('urutan') ?? 0) + 1 }}" min="0">
+            </div>
+            <div class="pos-field pos-col-12">
+                <label class="pos-label" for="tg-foto">File Foto (JPG/PNG/WebP, maks 4 MB) <span class="req">*</span></label>
+                <input type="file" id="tg-foto" name="foto" class="pos-input" accept="image/jpeg,image/png,image/webp" required>
+            </div>
+            <div class="pos-field pos-col-12">
+                <label class="inline-flex items-center gap-2 text-sm text-[var(--fg)] cursor-pointer">
+                    <input type="checkbox" name="crop" value="1">
+                    <span>Terapkan crop fokus atas (`lp-galeri-foto--crop`)</span>
+                </label>
+            </div>
+        </div>
+    </x-slot:body>
+    <x-slot:footer>
+        <button type="button" class="pos-btn pos-btn-secondary" data-modal-close>Batal</button>
+        <button type="submit" class="pos-btn pos-btn-primary">Simpan Foto</button>
+    </x-slot:footer>
+</x-pos.modal>
+
+<x-pos.modal id="modalEditGaleri" title="Edit Foto Galeri Landing" size="pos-modal-md"
+             method="PUT" enctype="multipart/form-data" validate>
+    <x-slot:body>
+        <div class="pos-grid">
+            <div class="pos-field pos-col-12">
+                <label class="pos-label" for="eg-judul">Judul Sajian <span class="req">*</span></label>
+                <input type="text" id="eg-judul" name="judul" class="pos-input" required maxlength="100">
+            </div>
+            <div class="pos-field pos-col-8">
+                <label class="pos-label" for="eg-kategori">Kategori <span class="req">*</span></label>
+                <input type="text" id="eg-kategori" name="kategori" class="pos-input" required maxlength="60">
+            </div>
+            <div class="pos-field pos-col-4">
+                <label class="pos-label" for="eg-urutan">Urutan</label>
+                <input type="number" id="eg-urutan" name="urutan" class="pos-input" min="0">
+            </div>
+            <div class="pos-field pos-col-6">
+                <label class="pos-label" for="eg-crop">Crop Fokus</label>
+                <select id="eg-crop" name="crop" class="pos-select">
+                    <option value="0">Normal</option>
+                    <option value="1">Crop Fokus</option>
+                </select>
+            </div>
+            <div class="pos-field pos-col-6">
+                <label class="pos-label" for="eg-aktif">Status Tampil</label>
+                <select id="eg-aktif" name="aktif" class="pos-select">
+                    <option value="1">Tampil</option>
+                    <option value="0">Disembunyikan</option>
+                </select>
+            </div>
+            <div class="pos-field pos-col-12">
+                <label class="pos-label" for="eg-foto">Ganti Foto (opsional, maks 4 MB)</label>
+                <input type="file" id="eg-foto" name="foto" class="pos-input" accept="image/jpeg,image/png,image/webp">
+            </div>
+        </div>
+    </x-slot:body>
+    <x-slot:footer>
+        <button type="button" class="pos-btn pos-btn-secondary" data-modal-close>Batal</button>
+        <button type="submit" class="pos-btn pos-btn-primary">Simpan Perubahan</button>
+    </x-slot:footer>
+</x-pos.modal>
 <script type="application/json" data-row-action>@json($petaRowAction)</script>
 {{-- Modal penetapan PIN outlet. Owner hanya — rute ini dikecualikan dari
      gerbang PIN karena tanpa PIN tidak ada yang bisa membukanya. --}}

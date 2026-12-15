@@ -25,7 +25,7 @@ return new class extends Migration
                 COALESCE(t.jumlah_transaksi, 0) AS jumlah_transaksi,
                 (k.modal_awal + COALESCE(t.tunai, 0)) AS kas_seharusnya,
                 k.kas_fisik AS kas_fisik,
-                NULLIF(k.kas_fisik, 0) IS NULL THEN NULL
+                CASE WHEN NULLIF(k.kas_fisik, 0) IS NULL THEN NULL
                 ELSE k.kas_fisik - (k.modal_awal + COALESCE(t.tunai, 0))
                 END AS selisih,
                 k.catatan AS catatan,
@@ -52,7 +52,5 @@ return new class extends Migration
         ");
     }
 
-    public function down(): void
-    {
-    }
+    public function down(): void {}
 };

@@ -2,6 +2,12 @@
 
 namespace Tests;
 
+use App\Models\Absensi;
+use App\Models\KasShift;
+use App\Models\Pengguna;
+use App\Models\Shift;
+use App\Support\TanggalBisnis;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
 
@@ -83,6 +89,57 @@ abstract class TestCase extends BaseTestCase
     private array $barisAwal = [];
 
     private int $batasTokenAwal = 0;
+
+    /**
+     * Siapkan syarat gerbang POS (absensi masuk aktif + kas shift terbuka)
+     * untuk tes yang menyimulasikan kasir melakukan transaksi POS.
+     */
+    protected function siapkanGerbangPos(Pengguna $kasir): void
+    {
+        if (! $kasir->isKasir() || ! $kasir->outlet_id) {
+            return;
+        }
+
+        $outletId = (int) $kasir->outlet_id;
+        $shift = Shift::where('outlet_id', $outletId)->where('aktif', true)->first();
+        if (! $shift) {
+            return;
+        }
+
+        $tanggal = TanggalBisnis::tanggal();
+
+        if ($kasir->karyawan_id) {
+            Absensi::firstOrCreate(
+                [
+                    'karyawan_id' => $kasir->karyawan_id,
+                    'tanggal' => $tanggal,
+                    'shift_id' => $shift->id,
+                ],
+                [
+                    'outlet_id' => $outletId,
+                    'clock_in' => now(),
+                    'clock_out' => null,
+                    'status' => 'hadir',
+                ]
+            );
+        }
+
+        $kasAda = KasShift::where('outlet_id', $outletId)
+            ->where('tanggal', $tanggal)
+            ->whereNull('kas_fisik')
+            ->exists();
+
+        if (! $kasAda) {
+            KasShift::create([
+                'outlet_id' => $outletId,
+                'tanggal' => $tanggal,
+                'shift_id' => $shift->id,
+                'kasir_id' => $kasir->id,
+                'modal_awal' => 100000,
+                'kas_fisik' => null,
+            ]);
+        }
+    }
 
     protected function setUp(): void
     {
@@ -193,7 +250,7 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * @return \Illuminate\Database\Query\Builder
+     * @return Builder
      */
     private function queryBaris(string $tabel, array $pk, string $kunci)
     {

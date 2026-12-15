@@ -3,12 +3,28 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\Absensi;
+use App\Models\AturanBonus;
+use App\Models\Bahan;
+use App\Models\BiayaOperasional;
+use App\Models\GaleriLanding;
+use App\Models\JadwalKaryawan;
 use App\Models\Karyawan;
+use App\Models\KasShift;
 use App\Models\MetodeBayar;
 use App\Models\Outlet;
+use App\Models\OutletTime;
+use App\Models\Pembelian;
 use App\Models\Pengaturan;
+use App\Models\PenggajianDetail;
 use App\Models\Pengguna;
+use App\Models\Pesanan;
+use App\Models\Produk;
+use App\Models\ProdukOutlet;
 use App\Models\Shift;
+use App\Models\StokBahan;
+use App\Models\StokShift;
+use App\Support\FotoProduk;
 use App\Support\JejakAudit;
 use App\Support\KunciOutlet;
 use Illuminate\Http\Request;
@@ -20,12 +36,12 @@ class PengaturanController extends Controller
     private function ensureOutletTimesExist(Outlet $outlet): void
     {
         $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-        $existing = \App\Models\OutletTime::where('id_outlet', $outlet->id)->pluck('hari')->toArray();
+        $existing = OutletTime::where('id_outlet', $outlet->id)->pluck('hari')->toArray();
         foreach ($days as $day) {
-            if (!in_array($day, $existing)) {
+            if (! in_array($day, $existing)) {
                 $waktuBuka = ($day === 'Jumat') ? '13:00:00' : '10:00:00';
                 $waktuTutup = in_array($day, ['Jumat', 'Sabtu', 'Minggu']) ? '23:00:00' : '22:00:00';
-                \App\Models\OutletTime::create([
+                OutletTime::create([
                     'id_outlet' => $outlet->id,
                     'hari' => $day,
                     'waktu_buka' => $waktuBuka,
@@ -50,11 +66,12 @@ class PengaturanController extends Controller
         $shifts = Shift::with('outlet')->get();
         $penggunaList = Pengguna::with(['karyawan', 'outlet'])->orderBy('id')->get();
         $karyawanList = Karyawan::where('status', 'aktif')->orderBy('nama')->get();
-        $aturanBonusList = \App\Models\AturanBonus::with('outlet')->get();
+        $aturanBonusList = AturanBonus::with('outlet')->get();
+        $galeriList = GaleriLanding::orderBy('urutan')->orderBy('id')->get();
 
         $settings = Pengaturan::pluck('nilai', 'kunci');
 
-        return view('pengaturan.index', compact('outlets', 'metodeList', 'shifts', 'penggunaList', 'karyawanList', 'settings', 'aturanBonusList'));
+        return view('pengaturan.index', compact('outlets', 'metodeList', 'shifts', 'penggunaList', 'karyawanList', 'settings', 'aturanBonusList', 'galeriList'));
     }
 
     public function storeOutlet(Request $request)
@@ -82,8 +99,8 @@ class PengaturanController extends Controller
 
         $validated['aktif'] = true;
         $validated['radius_meter'] = $validated['radius_meter'] ?? 100;
-        $jamBuka = !empty($validated['jam_buka_standar']) ? $validated['jam_buka_standar'] : '10:00:00';
-        $jamTutup = !empty($validated['jam_tutup_standar']) ? $validated['jam_tutup_standar'] : '22:00:00';
+        $jamBuka = ! empty($validated['jam_buka_standar']) ? $validated['jam_buka_standar'] : '10:00:00';
+        $jamTutup = ! empty($validated['jam_tutup_standar']) ? $validated['jam_tutup_standar'] : '22:00:00';
 
         DB::transaction(function () use ($validated, $jamBuka, $jamTutup) {
             $outlet = Outlet::create([
@@ -102,7 +119,7 @@ class PengaturanController extends Controller
             // Inisialisasi 7 Hari Jam Buka Operasional (outlet_time)
             $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
             foreach ($days as $day) {
-                \App\Models\OutletTime::create([
+                OutletTime::create([
                     'id_outlet' => $outlet->id,
                     'hari' => $day,
                     'waktu_buka' => $jamBuka,
@@ -131,9 +148,9 @@ class PengaturanController extends Controller
             ]);
 
             // Inisialisasi produk_outlet untuk semua produk aktif
-            $produkList = \App\Models\Produk::where('aktif', true)->get();
+            $produkList = Produk::where('aktif', true)->get();
             foreach ($produkList as $p) {
-                \App\Models\ProdukOutlet::create([
+                ProdukOutlet::create([
                     'outlet_id' => $outlet->id,
                     'produk_id' => $p->id_produk,
                     'harga_jual' => $p->harga_jual,
@@ -144,9 +161,9 @@ class PengaturanController extends Controller
             }
 
             // Inisialisasi stok_bahan untuk semua bahan baku
-            $bahanList = \App\Models\Bahan::where('aktif', true)->get();
+            $bahanList = Bahan::where('aktif', true)->get();
             foreach ($bahanList as $b) {
-                \App\Models\StokBahan::firstOrCreate(
+                StokBahan::firstOrCreate(
                     ['outlet_id' => $outlet->id, 'bahan_id' => $b->id_bahan],
                     ['jumlah' => 0, 'stok_minimum' => $b->stok_minimum_bawaan]
                 );
@@ -184,16 +201,17 @@ class PengaturanController extends Controller
 
         $outlet->update($validated);
 
-        return back()->with('sukses', 'Profil, status operasional, dan koordinat outlet ' . $outlet->nama . ' berhasil diperbarui.');
+        return back()->with('sukses', 'Profil, status operasional, dan koordinat outlet '.$outlet->nama.' berhasil diperbarui.');
     }
 
     public function toggleOutlet($id)
     {
         $outlet = Outlet::findOrFail($id);
-        $outlet->aktif = !$outlet->aktif;
+        $outlet->aktif = ! $outlet->aktif;
         $outlet->save();
 
         $statusText = $outlet->aktif ? 'diaktifkan & dibuka kembali' : 'ditutup / dinonaktifkan sementara';
+
         return back()->with('sukses', "Status cabang outlet {$outlet->nama} berhasil {$statusText}.");
     }
 
@@ -217,7 +235,7 @@ class PengaturanController extends Controller
                     'hari' => $t->hari,
                     'waktu_buka' => substr($t->waktu_buka, 0, 5),
                     'waktu_tutup' => substr($t->waktu_tutup, 0, 5),
-                    'status' => (bool)$t->status,
+                    'status' => (bool) $t->status,
                 ];
             }),
         ]);
@@ -237,15 +255,15 @@ class PengaturanController extends Controller
 
         DB::transaction(function () use ($outlet, $validated) {
             foreach ($validated['jadwal'] as $row) {
-                $isBuka = !empty($row['status']) && ($row['status'] == '1' || $row['status'] === true || $row['status'] === 'on');
-                \App\Models\OutletTime::updateOrCreate(
+                $isBuka = ! empty($row['status']) && ($row['status'] == '1' || $row['status'] === true || $row['status'] === 'on');
+                OutletTime::updateOrCreate(
                     [
                         'id_outlet' => $outlet->id,
                         'hari' => $row['hari'],
                     ],
                     [
-                        'waktu_buka' => !empty($row['waktu_buka']) ? $row['waktu_buka'] : '10:00:00',
-                        'waktu_tutup' => !empty($row['waktu_tutup']) ? $row['waktu_tutup'] : '22:00:00',
+                        'waktu_buka' => ! empty($row['waktu_buka']) ? $row['waktu_buka'] : '10:00:00',
+                        'waktu_tutup' => ! empty($row['waktu_tutup']) ? $row['waktu_tutup'] : '22:00:00',
                         'status' => $isBuka,
                     ]
                 );
@@ -267,27 +285,28 @@ class PengaturanController extends Controller
         // Pembelian, kas laci, form stok, absensi, dan biaya operasional juga
         // memakai foreign key tanpa cascade — tanpa pemeriksaan ini, menghapus
         // outlet yang pernah dipakai berhenti sebagai halaman error SQL.
-        $punyaRiwayat = \App\Models\Pesanan::where('outlet_id', $id)->exists()
-            || \App\Models\Pembelian::where('outlet_id', $id)->exists()
-            || \App\Models\KasShift::where('outlet_id', $id)->exists()
-            || \App\Models\StokShift::where('outlet_id', $id)->exists()
-            || \App\Models\Absensi::where('outlet_id', $id)->exists()
-            || \App\Models\BiayaOperasional::where('outlet_id', $id)->exists()
-            || \App\Models\JadwalKaryawan::where('outlet_id', $id)->exists()
+        $punyaRiwayat = Pesanan::where('outlet_id', $id)->exists()
+            || Pembelian::where('outlet_id', $id)->exists()
+            || KasShift::where('outlet_id', $id)->exists()
+            || StokShift::where('outlet_id', $id)->exists()
+            || Absensi::where('outlet_id', $id)->exists()
+            || BiayaOperasional::where('outlet_id', $id)->exists()
+            || JadwalKaryawan::where('outlet_id', $id)->exists()
             || Karyawan::where('outlet_id', $id)->exists()
             || Pengguna::where('outlet_id', $id)->exists()
-            || \App\Models\PenggajianDetail::where('outlet_id', $id)->exists();
+            || PenggajianDetail::where('outlet_id', $id)->exists();
 
         if ($punyaRiwayat) {
             $outlet->update(['aktif' => false]);
+
             return back()->with('sukses', 'Outlet memiliki riwayat transaksi atau data operasional. Status outlet telah dinonaktifkan, bukan dihapus.');
         }
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($outlet, $id) {
+        DB::transaction(function () use ($outlet, $id) {
             Shift::where('outlet_id', $id)->delete();
-            \App\Models\OutletTime::where('id_outlet', $id)->delete();
-            \App\Models\ProdukOutlet::where('outlet_id', $id)->delete();
-            \App\Models\StokBahan::where('outlet_id', $id)->delete();
+            OutletTime::where('id_outlet', $id)->delete();
+            ProdukOutlet::where('outlet_id', $id)->delete();
+            StokBahan::where('outlet_id', $id)->delete();
             $outlet->delete();
         });
 
@@ -363,10 +382,11 @@ class PengaturanController extends Controller
     public function toggleShift($id)
     {
         $shift = Shift::findOrFail($id);
-        $shift->aktif = !$shift->aktif;
+        $shift->aktif = ! $shift->aktif;
         $shift->save();
 
         $statusText = $shift->aktif ? 'diaktifkan' : 'dinonaktifkan';
+
         return back()->with('sukses', "Shift {$shift->nama} berhasil {$statusText}.");
     }
 
@@ -374,17 +394,18 @@ class PengaturanController extends Controller
     {
         $shift = Shift::findOrFail($id);
 
-        $hasAbsensi = \App\Models\Absensi::where('shift_id', $id)->exists();
-        $hasJadwal = \App\Models\JadwalKaryawan::where('shift_id', $id)->exists();
-        $hasKas = \App\Models\KasShift::where('shift_id', $id)->exists();
+        $hasAbsensi = Absensi::where('shift_id', $id)->exists();
+        $hasJadwal = JadwalKaryawan::where('shift_id', $id)->exists();
+        $hasKas = KasShift::where('shift_id', $id)->exists();
         // Penjualan dan form stok shift juga menunjuk shift ini. Keduanya
         // dihitung di laporan omzet per shift — menghapusnya akan membuat
         // rujukan itu yatim, jadi shift-nya cukup dinonaktifkan.
-        $hasPesanan = \App\Models\Pesanan::where('shift_id', $id)->exists();
-        $hasStokShift = \App\Models\StokShift::where('shift_id', $id)->exists();
+        $hasPesanan = Pesanan::where('shift_id', $id)->exists();
+        $hasStokShift = StokShift::where('shift_id', $id)->exists();
 
         if ($hasAbsensi || $hasJadwal || $hasKas || $hasPesanan || $hasStokShift) {
             $shift->update(['aktif' => false]);
+
             return back()->with('sukses', 'Shift memiliki riwayat absensi, jadwal, penjualan, atau form stok. Shift telah dinonaktifkan.');
         }
 
@@ -420,21 +441,21 @@ class PengaturanController extends Controller
             'berlaku_mulai' => 'nullable|date',
         ]);
 
-        $validated['outlet_id'] = !empty($validated['outlet_id']) ? $validated['outlet_id'] : null;
+        $validated['outlet_id'] = ! empty($validated['outlet_id']) ? $validated['outlet_id'] : null;
         $validated['persen'] = $validated['persen'] ?? 0;
         $validated['nominal'] = $validated['nominal'] ?? 0;
         $validated['min_hari_hadir'] = $validated['min_hari_hadir'] ?? 0;
         $validated['berlaku_mulai'] = $validated['berlaku_mulai'] ?? date('Y-m-d');
         $validated['aktif'] = true;
 
-        \App\Models\AturanBonus::create($validated);
+        AturanBonus::create($validated);
 
         return back()->with('sukses', 'Aturan bonus omset berhasil ditambahkan.');
     }
 
     public function updateAturanBonus(Request $request, $id)
     {
-        $aturan = \App\Models\AturanBonus::findOrFail($id);
+        $aturan = AturanBonus::findOrFail($id);
 
         if ($request->has('omset_min')) {
             $request->merge(['omset_min' => $this->cleanNumber($request->omset_min)]);
@@ -461,7 +482,7 @@ class PengaturanController extends Controller
             'berlaku_mulai' => 'nullable|date',
         ]);
 
-        $validated['outlet_id'] = !empty($validated['outlet_id']) ? $validated['outlet_id'] : null;
+        $validated['outlet_id'] = ! empty($validated['outlet_id']) ? $validated['outlet_id'] : null;
         $validated['persen'] = $validated['persen'] ?? 0;
         $validated['nominal'] = $validated['nominal'] ?? 0;
         $validated['min_hari_hadir'] = $validated['min_hari_hadir'] ?? 0;
@@ -474,7 +495,7 @@ class PengaturanController extends Controller
 
     public function destroyAturanBonus($id)
     {
-        \App\Models\AturanBonus::where('id', $id)->delete();
+        AturanBonus::where('id', $id)->delete();
 
         return back()->with('sukses', 'Aturan bonus berhasil dihapus.');
     }
@@ -516,7 +537,7 @@ class PengaturanController extends Controller
         foreach ($validated as $key => $val) {
             Pengaturan::updateOrCreate(
                 ['kunci' => $key],
-                ['nilai' => (string)$val]
+                ['nilai' => (string) $val]
             );
         }
 
@@ -578,7 +599,7 @@ class PengaturanController extends Controller
                 'outlet.pin-dicabut',
                 'outlet',
                 $outlet->id,
-                "PIN outlet {$outlet->nama} dicabut" . ($sebelum ? '' : ' (padanya memang belum ada)'),
+                "PIN outlet {$outlet->nama} dicabut".($sebelum ? '' : ' (padanya memang belum ada)'),
                 ['punya_pin' => $sebelum],
                 ['punya_pin' => false]
             );
@@ -636,7 +657,7 @@ class PengaturanController extends Controller
         $metode = MetodeBayar::findOrFail($id);
 
         $validated = $request->validate([
-            'nama' => 'required|string|max:40|unique:metode_bayar,nama,' . $metode->id,
+            'nama' => 'required|string|max:40|unique:metode_bayar,nama,'.$metode->id,
             'jenis' => 'required|in:tunai,non_tunai',
         ]);
 
@@ -648,7 +669,7 @@ class PengaturanController extends Controller
     public function toggleMetodeBayar($id)
     {
         $metode = MetodeBayar::findOrFail($id);
-        $metode->aktif = !$metode->aktif;
+        $metode->aktif = ! $metode->aktif;
         $metode->save();
 
         return back()->with('sukses', 'Status metode pembayaran berhasil diubah.');
@@ -658,10 +679,11 @@ class PengaturanController extends Controller
     {
         $metode = MetodeBayar::findOrFail($id);
 
-        $hasOrders = \App\Models\Pesanan::where('metode_bayar_id', $id)->exists();
+        $hasOrders = Pesanan::where('metode_bayar_id', $id)->exists();
         if ($hasOrders) {
             $metode->aktif = false;
             $metode->save();
+
             return back()->with('sukses', 'Metode pembayaran memiliki riwayat transaksi. Status metode telah dinonaktifkan.');
         }
 
@@ -691,8 +713,8 @@ class PengaturanController extends Controller
             'username' => $validated['username'],
             'password_hash' => Hash::make($validated['password']),
             'peran' => $validated['peran'],
-            'outlet_id' => !empty($validated['outlet_id']) ? $validated['outlet_id'] : null,
-            'karyawan_id' => !empty($validated['karyawan_id']) ? $validated['karyawan_id'] : null,
+            'outlet_id' => ! empty($validated['outlet_id']) ? $validated['outlet_id'] : null,
+            'karyawan_id' => ! empty($validated['karyawan_id']) ? $validated['karyawan_id'] : null,
             'aktif' => true,
             'wajib_ganti_password' => false,
         ]);
@@ -721,7 +743,7 @@ class PengaturanController extends Controller
             return back()->with('error', 'Akun owner utama tidak dapat dinonaktifkan.');
         }
 
-        $pengguna->aktif = !$pengguna->aktif;
+        $pengguna->aktif = ! $pengguna->aktif;
         $pengguna->save();
 
         return back()->with('sukses', 'Status akun pengguna berhasil diubah.');
@@ -794,10 +816,131 @@ class PengaturanController extends Controller
         if ($hasOrders || $hasKasShift || $hasMutasi || $hasPembelian) {
             $pengguna->aktif = false;
             $pengguna->save();
+
             return back()->with('sukses', 'Pengguna memiliki riwayat transaksi/aktivitas sistem. Akun berhasil dinonaktifkan.');
         }
 
         $pengguna->delete();
+
         return back()->with('sukses', 'Akun pengguna berhasil dihapus permanen.');
+    }
+
+    public function storeGaleri(Request $request)
+    {
+        $validated = $request->validate([
+            'judul' => 'required|string|max:100',
+            'kategori' => 'required|string|max:60',
+            'foto' => 'required|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'urutan' => 'nullable|integer|min:0|max:9999',
+            'crop' => 'nullable|boolean',
+        ]);
+
+        $urutan = (int) ($validated['urutan'] ?? (GaleriLanding::max('urutan') + 1));
+        $item = GaleriLanding::create([
+            'judul' => $validated['judul'],
+            'kategori' => $validated['kategori'],
+            'foto' => 'pending',
+            'crop' => $request->boolean('crop'),
+            'urutan' => $urutan,
+            'aktif' => true,
+        ]);
+
+        $path = FotoProduk::simpan($request->file('foto'), (int) $item->id, 'galeri');
+        if ($path === null) {
+            $item->delete();
+
+            return back()->with('error', 'Berkas gambar tidak dapat dibaca atau diproses.');
+        }
+
+        $item->update(['foto' => $path]);
+
+        JejakAudit::catat(
+            'pengaturan.galeri',
+            'galeri_landing',
+            $item->id,
+            "Menambah foto galeri landing: {$item->judul}",
+            [],
+            $item->toArray()
+        );
+
+        return back()->with('sukses', 'Foto galeri landing berhasil ditambahkan.');
+    }
+
+    public function updateGaleri(Request $request, int $id)
+    {
+        $item = GaleriLanding::findOrFail($id);
+
+        $validated = $request->validate([
+            'judul' => 'required|string|max:100',
+            'kategori' => 'required|string|max:60',
+            'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'urutan' => 'nullable|integer|min:0|max:9999',
+            'crop' => 'nullable|boolean',
+            'aktif' => 'nullable|boolean',
+        ]);
+
+        $sebelum = $item->toArray();
+        $pathBaru = $item->foto;
+
+        if ($request->hasFile('foto')) {
+            $simpan = FotoProduk::simpan($request->file('foto'), (int) $item->id, 'galeri');
+            if ($simpan === null) {
+                return back()->with('error', 'Berkas gambar baru tidak dapat diproses.');
+            }
+            FotoProduk::hapus($item->foto);
+            $pathBaru = $simpan;
+        }
+
+        $item->update([
+            'judul' => $validated['judul'],
+            'kategori' => $validated['kategori'],
+            'foto' => $pathBaru,
+            'crop' => $request->boolean('crop'),
+            'urutan' => (int) ($validated['urutan'] ?? $item->urutan),
+            'aktif' => $request->has('aktif') ? $request->boolean('aktif') : $item->aktif,
+        ]);
+
+        JejakAudit::catat(
+            'pengaturan.galeri',
+            'galeri_landing',
+            $item->id,
+            "Memperbarui foto galeri landing: {$item->judul}",
+            $sebelum,
+            $item->toArray()
+        );
+
+        return back()->with('sukses', 'Foto galeri landing berhasil diperbarui.');
+    }
+
+    public function toggleGaleri(int $id)
+    {
+        $item = GaleriLanding::findOrFail($id);
+        $item->update(['aktif' => ! $item->aktif]);
+
+        JejakAudit::catat(
+            'pengaturan.galeri',
+            'galeri_landing',
+            $item->id,
+            ($item->aktif ? 'Menampilkan' : 'Menyembunyikan')." foto galeri: {$item->judul}"
+        );
+
+        return back()->with('sukses', 'Status tampil galeri berhasil diubah.');
+    }
+
+    public function destroyGaleri(int $id)
+    {
+        $item = GaleriLanding::findOrFail($id);
+        $judul = $item->judul;
+        FotoProduk::hapus($item->foto);
+        $item->delete();
+
+        JejakAudit::catat(
+            'pengaturan.galeri',
+            'galeri_landing',
+            $id,
+            "Menghapus foto galeri landing: {$judul}"
+        );
+
+        return back()->with('sukses', 'Foto galeri landing berhasil dihapus.');
     }
 }

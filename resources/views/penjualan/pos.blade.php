@@ -29,6 +29,69 @@
     </x-slot:actions>
 </x-pos.page>
 
+@if(! ($gerbangPos['lolos'] ?? true))
+<section class="max-w-2xl mx-auto my-6" aria-labelledby="gerbang-pos-judul">
+    <div class="pos-card p-6 space-y-5">
+        <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-clipboard-check text-lg" aria-hidden="true"></i>
+            </div>
+            <div>
+                <h2 id="gerbang-pos-judul" class="text-lg font-bold text-[var(--fg)]">
+                    Lengkapi 2 Langkah Sebelum Mulai Kasir
+                </h2>
+                <p class="text-sm text-[var(--fg-muted)] mt-1">
+                    {{ $gerbangPos['pesan'] }}
+                </p>
+            </div>
+        </div>
+
+        <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
+                <div class="flex items-center gap-3">
+                    <span class="pos-badge {{ $gerbangPos['sudah_absen'] ? 'pos-badge-positive' : 'pos-badge-caution' }}">
+                        <i class="fa-solid {{ $gerbangPos['sudah_absen'] ? 'fa-check' : 'fa-clock' }}" aria-hidden="true"></i>
+                        {{ $gerbangPos['sudah_absen'] ? 'Sudah Absen' : 'Belum Absen' }}
+                    </span>
+                    <div>
+                        <div class="font-semibold text-[var(--fg)]">1. Absen Masuk Hari Ini</div>
+                        <div class="text-xs text-[var(--fg-muted)]">Pastikan kehadiran shift Anda sudah tercatat masuk.</div>
+                    </div>
+                </div>
+                @if(! $gerbangPos['sudah_absen'])
+                    <a href="{{ route('web.karyawan.absensi') }}" class="pos-btn pos-btn-primary pos-btn-sm">
+                        <i class="fa-solid fa-fingerprint" aria-hidden="true"></i> Buka Absensi
+                    </a>
+                @endif
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
+                <div class="flex items-center gap-3">
+                    <span class="pos-badge {{ $gerbangPos['sudah_buka_kas'] ? 'pos-badge-positive' : 'pos-badge-caution' }}">
+                        <i class="fa-solid {{ $gerbangPos['sudah_buka_kas'] ? 'fa-check' : 'fa-cash-register' }}" aria-hidden="true"></i>
+                        {{ $gerbangPos['sudah_buka_kas'] ? 'Kas Terbuka' : 'Belum Dibuka' }}
+                    </span>
+                    <div>
+                        <div class="font-semibold text-[var(--fg)]">2. Buka Kas Shift Laci</div>
+                        <div class="text-xs text-[var(--fg-muted)]">Catat modal awal laci kas outlet sebelum transaksi pertama.</div>
+                    </div>
+                </div>
+                @if(! $gerbangPos['sudah_buka_kas'])
+                    <a href="{{ route('web.kas-shift.index', ['outlet_id' => $selectedOutletId]) }}" class="pos-btn pos-btn-primary pos-btn-sm">
+                        <i class="fa-solid fa-lock-open" aria-hidden="true"></i> Buka Kas Shift
+                    </a>
+                @endif
+            </div>
+        </div>
+
+        <div class="flex justify-end pt-2">
+            <a href="{{ route('web.pos.index', ['outlet_id' => $selectedOutletId]) }}" class="pos-btn pos-btn-secondary pos-btn-sm">
+                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Muat Ulang Status
+            </a>
+        </div>
+    </div>
+</section>
+@else
 {{--
     NAVIGASI TAB PONSEL (< 1024px)
     Di layar ponsel, kasir dapat berpindah antara Katalog Menu dan Keranjang dengan mudah.
@@ -1186,5 +1249,6 @@
     onMetodeBayarChange();
     renderCart();
 </script>
+@endif
 
 @endsection

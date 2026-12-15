@@ -29,8 +29,9 @@ class StokShiftController extends Controller
     {
         $user = auth()->user();
         $requestedOutletId = $request->query('outlet_id');
-        if ($requestedOutletId && !$user->canAccessOutlet((int) $requestedOutletId)) {
+        if ($requestedOutletId && ! $user->canAccessOutlet((int) $requestedOutletId)) {
             $fallback = $user->isKasir() ? route('web.pos.index') : route('web.dashboard');
+
             return redirect()->to($fallback)->with('error', 'Anda tidak memiliki akses ke outlet tersebut.');
         }
         $selectedOutletId = ($user && $user->isKasir())
@@ -122,7 +123,7 @@ class StokShiftController extends Controller
                             SUM(CASE WHEN ss.status = 'berjalan' THEN 1 ELSE 0 END) AS berjalan,
                             SUM(CASE WHEN ss.status = 'selesai' THEN 1 ELSE 0 END) AS selesai,
                             SUM(CASE WHEN ss.status = 'berjalan' AND ss.ditutup_pada IS NULL
-                                     AND ss.tanggal = CURDATE() THEN 1 ELSE 0 END) AS aktif_hari_ini,
+                                     AND ss.tanggal = DATE(DATE_SUB(NOW(), INTERVAL 4 HOUR)) THEN 1 ELSE 0 END) AS aktif_hari_ini,
                             COALESCE(SUM((SELECT COUNT(*) FROM stok_shift_detail x
                                           WHERE x.stok_shift_id = ss.id
                                             AND ABS(COALESCE(x.selisih, 0)) > 0.0001)), 0) AS selisih,
@@ -141,21 +142,21 @@ class StokShiftController extends Controller
                 },
                 keyColumn: 'ss.id',
                 mapRow: fn ($rows) => $rows->map(fn ($r) => [
-                    'tanggal' => '<span class="pos-cell-title nowrap">' . e(Angka::tanggal($r->tanggal)) . '</span>'
-                        . '<div class="pos-cell-sub">' . e(Angka::jam($r->dibuka_pada))
-                        . ($r->ditutup_pada ? ' – ' . e(Angka::jam($r->ditutup_pada)) : ' – belum') . '</div>',
-                    'outlet' => '<span class="pos-cell-title nowrap">' . e($r->outlet_nama ?: '-') . '</span>'
-                        . '<div class="pos-cell-sub">' . e($r->shift_nama ?: '-') . '</div>',
-                    'pic' => '<span class="nowrap">' . e($r->pic_nama ?: 'Belum ditentukan') . '</span>',
-                    'baris' => '<span class="pos-cell-money">' . e(Angka::angka($r->baris)) . ' bahan</span>',
-                    'selisih' => '<span class="pos-badge pos-badge-' . (((int) $r->selisih) > 0 ? 'negative' : 'positive') . '">'
-                        . '<i class="pos-badge-dot" aria-hidden="true"></i>' . e(Angka::angka($r->selisih)) . ' selisih</span>',
-                    'status' => '<span class="pos-badge pos-badge-' . ($r->status === 'berjalan' ? 'caution' : 'positive') . '">'
-                        . '<i class="pos-badge-dot" aria-hidden="true"></i>'
-                        . ($r->status === 'berjalan' ? 'Berjalan' : 'Selesai') . '</span>',
-                    'aksi' => '<a class="pos-btn pos-btn-secondary pos-btn-sm" href="' . route('web.stok-shift.show', $r->id) . '">'
-                        . '<i class="fa-solid ' . ($r->status === 'berjalan' ? 'fa-clipboard-check' : 'fa-eye') . '" aria-hidden="true"></i> '
-                        . ($r->status === 'berjalan' ? 'Isi Fisik' : 'Lihat') . '</a>',
+                    'tanggal' => '<span class="pos-cell-title nowrap">'.e(Angka::tanggal($r->tanggal)).'</span>'
+                        .'<div class="pos-cell-sub">'.e(Angka::jam($r->dibuka_pada))
+                        .($r->ditutup_pada ? ' – '.e(Angka::jam($r->ditutup_pada)) : ' – belum').'</div>',
+                    'outlet' => '<span class="pos-cell-title nowrap">'.e($r->outlet_nama ?: '-').'</span>'
+                        .'<div class="pos-cell-sub">'.e($r->shift_nama ?: '-').'</div>',
+                    'pic' => '<span class="nowrap">'.e($r->pic_nama ?: 'Belum ditentukan').'</span>',
+                    'baris' => '<span class="pos-cell-money">'.e(Angka::angka($r->baris)).' bahan</span>',
+                    'selisih' => '<span class="pos-badge pos-badge-'.(((int) $r->selisih) > 0 ? 'negative' : 'positive').'">'
+                        .'<i class="pos-badge-dot" aria-hidden="true"></i>'.e(Angka::angka($r->selisih)).' selisih</span>',
+                    'status' => '<span class="pos-badge pos-badge-'.($r->status === 'berjalan' ? 'caution' : 'positive').'">'
+                        .'<i class="pos-badge-dot" aria-hidden="true"></i>'
+                        .($r->status === 'berjalan' ? 'Berjalan' : 'Selesai').'</span>',
+                    'aksi' => '<a class="pos-btn pos-btn-secondary pos-btn-sm" href="'.route('web.stok-shift.show', $r->id).'">'
+                        .'<i class="fa-solid '.($r->status === 'berjalan' ? 'fa-clipboard-check' : 'fa-eye').'" aria-hidden="true"></i> '
+                        .($r->status === 'berjalan' ? 'Isi Fisik' : 'Lihat').'</a>',
                 ])->all(),
             );
         });
@@ -187,14 +188,14 @@ class StokShiftController extends Controller
         }
 
         try {
-            DB::statement("CALL sp_buka_stok_shift(?, ?, ?, ?, @new_shift_id)", [
+            DB::statement('CALL sp_buka_stok_shift(?, ?, ?, ?, @new_shift_id)', [
                 $validated['outlet_id'],
                 $validated['tanggal'],
                 $validated['shift_id'],
                 $validated['pic_karyawan_id'] ?? null,
             ]);
 
-            $newShiftId = DB::selectOne("SELECT @new_shift_id as id")->id;
+            $newShiftId = DB::selectOne('SELECT @new_shift_id as id')->id;
 
             return redirect()->route('web.stok-shift.show', $newShiftId)
                 ->with('sukses', 'Form stok shift berhasil dibuka!');
@@ -216,7 +217,7 @@ class StokShiftController extends Controller
         // Jika shift masih berjalan, hitung akumulasi masuk & keluar terkini
         if ($stokShift->status === 'berjalan') {
             try {
-                DB::statement("CALL sp_hitung_stok_shift(?)", [$stokShift->id]);
+                DB::statement('CALL sp_hitung_stok_shift(?)', [$stokShift->id]);
             } catch (\Exception $e) {
                 // Abaikan jika ada deadlock minor
             }
@@ -288,7 +289,7 @@ class StokShiftController extends Controller
         });
 
         // Hitung ulang kalkulasi stok shift
-        DB::statement("CALL sp_hitung_stok_shift(?)", [$id]);
+        DB::statement('CALL sp_hitung_stok_shift(?)', [$id]);
 
         return back()->with('sukses', 'Hasil perhitungan fisik berhasil disimpan.');
     }
@@ -316,7 +317,7 @@ class StokShiftController extends Controller
         }
 
         try {
-            DB::statement("CALL sp_tutup_stok_shift(?, ?)", [$stokShift->id, $user->id]);
+            DB::statement('CALL sp_tutup_stok_shift(?, ?)', [$stokShift->id, $user->id]);
 
             return redirect()->route('web.stok-shift.show', $stokShift->id)
                 ->with('sukses', 'Stok shift berhasil ditutup! Penyesuaian selisih stok telah dicatat ke mutasi stok.');

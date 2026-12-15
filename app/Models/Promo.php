@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Support\TanggalBisnis;
 use Illuminate\Database\Eloquent\Model;
 
 class Promo extends Model
 {
     protected $table = 'promo';
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -26,10 +28,16 @@ class Promo extends Model
 
     public function berlakuPada(?string $tanggal = null): bool
     {
-        if (! $this->aktif) return false;
-        $tgl = $tanggal ?: now()->toDateString();
-        if ($this->berlaku_mulai && $tgl < $this->berlaku_mulai->toDateString()) return false;
-        if ($this->berlaku_sampai && $tgl > $this->berlaku_sampai->toDateString()) return false;
+        if (! $this->aktif) {
+            return false;
+        }
+        $tgl = $tanggal ?: TanggalBisnis::tanggal();
+        if ($this->berlaku_mulai && $tgl < $this->berlaku_mulai->toDateString()) {
+            return false;
+        }
+        if ($this->berlaku_sampai && $tgl > $this->berlaku_sampai->toDateString()) {
+            return false;
+        }
 
         return true;
     }
@@ -37,7 +45,9 @@ class Promo extends Model
     /** Hitung nominal diskon promo dari subtotal (sebelum digabung diskon manual). */
     public function hitungDiskon(float $subtotal): float
     {
-        if ($subtotal < (float) $this->min_belanja) return 0;
+        if ($subtotal < (float) $this->min_belanja) {
+            return 0;
+        }
         $diskon = $this->tipe === 'persen'
             ? round($subtotal * (float) $this->nilai / 100, 0)
             : (float) $this->nilai;
@@ -45,6 +55,6 @@ class Promo extends Model
             $diskon = min($diskon, (float) $this->maks_diskon);
         }
 
-        return max(0, $diskon);
+        return min(max(0, $subtotal), max(0, $diskon));
     }
 }

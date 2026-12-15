@@ -142,47 +142,7 @@
         </nav>
     @endif
 
-    @php
-        $galeriMenu = [
-            [
-                'berkas' => 'brand/galeri/kebab-spesial-kentang.jpg',
-                'nama' => 'Kebab Spesial & Kentang',
-                'kategori' => 'Kebab',
-                'crop' => false,
-            ],
-            [
-                'berkas' => 'brand/galeri/kebab-daging.jpg',
-                'nama' => 'Kebab Daging',
-                'kategori' => 'Kebab',
-                'crop' => false,
-            ],
-            [
-                'berkas' => 'brand/galeri/kebab-ayam.jpg',
-                'nama' => 'Kebab Ayam',
-                'kategori' => 'Kebab',
-                'crop' => false,
-            ],
-            [
-                'berkas' => 'brand/galeri/kebab-keju.jpg',
-                'nama' => 'Kebab Keju Lumer',
-                'kategori' => 'Kebab',
-                'crop' => false,
-            ],
-            [
-                'berkas' => 'brand/galeri/roti-maryam-original.jpg',
-                'nama' => 'Roti Maryam Original',
-                'kategori' => 'Roti Maryam',
-                'crop' => true,
-            ],
-            [
-                'berkas' => 'brand/galeri/roti-maryam-coklat-keju.jpg',
-                'nama' => 'Roti Maryam Coklat Keju',
-                'kategori' => 'Roti Maryam',
-                'crop' => true,
-            ],
-        ];
-    @endphp
-
+    @if($galeriMenu->isNotEmpty())
     <section class="lp-seksi lp-seksi--galeri" aria-labelledby="judul-galeri">
         <div class="lp-bungkus">
             <div class="lp-galeri-kepala">
@@ -198,27 +158,28 @@
                     <button type="button"
                             class="lp-galeri-kartu"
                             data-foto-buka
-                            data-foto-src="{{ asset($foto['berkas']) }}"
-                            data-foto-nama="{{ $foto['nama'] }}"
+                            data-foto-src="{{ $foto->foto_url }}"
+                            data-foto-nama="{{ $foto->judul }}"
                             data-foto-harga=""
-                            data-foto-kategori="{{ $foto['kategori'] }}"
-                            aria-label="Perbesar foto {{ $foto['nama'] }}">
+                            data-foto-kategori="{{ $foto->kategori }}"
+                            aria-label="Perbesar foto {{ $foto->judul }}">
                         <span class="lp-galeri-bingkai">
-                            <img class="lp-galeri-foto @if($foto['crop']) lp-galeri-foto--crop @endif"
-                                 src="{{ asset($foto['berkas']) }}"
-                                 alt="{{ $foto['nama'] }}"
+                            <img class="lp-galeri-foto @if($foto->crop) lp-galeri-foto--crop @endif"
+                                 src="{{ $foto->foto_url }}"
+                                 alt="{{ $foto->judul }}"
                                  loading="lazy"
                                  decoding="async">
                         </span>
                         <span class="lp-galeri-caption">
-                            <span class="lp-galeri-kategori">{{ $foto['kategori'] }}</span>
-                            <span class="lp-galeri-nama">{{ $foto['nama'] }}</span>
+                            <span class="lp-galeri-kategori">{{ $foto->kategori }}</span>
+                            <span class="lp-galeri-nama">{{ $foto->judul }}</span>
                         </span>
                     </button>
                 @endforeach
             </div>
         </div>
     </section>
+    @endif
 
     <section class="lp-seksi lp-seksi--menu" id="menu" aria-labelledby="judul-menu">
         <div class="lp-bungkus lp-menu-dalam">

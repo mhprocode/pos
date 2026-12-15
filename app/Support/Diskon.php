@@ -93,8 +93,42 @@ final class Diskon
             'diskon_persen' => $persen,
             'diskon_alasan' => $alasanTeks === '' ? null : $alasanTeks,
             'diskon_oleh' => $aktor?->id,
-        // Diskon yang melewati plafon dicatat sebagai disetujui atasan.
+            // Diskon yang melewati plafon dicatat sebagai disetujui atasan.
             'diskon_disetujui_oleh' => $butuhPersetujuan ? $aktor?->id : null,
+        ];
+    }
+
+    /**
+     * Gabungkan hasil validasi diskon manual dengan nominal promo resmi.
+     * Promo resmi ditetapkan oleh owner sehingga tidak dibatasi plafon kasir.
+     *
+     * @param  array{diskon:float,diskon_persen:float,diskon_alasan:?string,diskon_oleh:?int,diskon_disetujui_oleh:?int}  $manual
+     * @return array{diskon:float,diskon_persen:float,diskon_alasan:?string,diskon_oleh:?int,diskon_disetujui_oleh:?int}
+     */
+    public static function gabungPromo(
+        array $manual,
+        float $promoNominal,
+        ?string $promoKode,
+        float $subtotal,
+    ): array {
+        $promo = max(0.0, $promoNominal);
+        if ($promo <= 0) {
+            return $manual;
+        }
+
+        $totalDiskon = $subtotal > 0
+            ? min($subtotal, round($manual['diskon'] + $promo, 2))
+            : 0.0;
+        $persen = $subtotal > 0 ? round($totalDiskon / $subtotal * 100, 2) : 0.0;
+        $tagPromo = $promoKode ? '[Promo '.$promoKode.']' : '[Promo]';
+        $alasan = trim(($manual['diskon_alasan'] ?? '').' '.$tagPromo);
+
+        return [
+            'diskon' => $totalDiskon,
+            'diskon_persen' => $persen,
+            'diskon_alasan' => $alasan === '' ? null : $alasan,
+            'diskon_oleh' => $manual['diskon_oleh'],
+            'diskon_disetujui_oleh' => $manual['diskon_disetujui_oleh'],
         ];
     }
 

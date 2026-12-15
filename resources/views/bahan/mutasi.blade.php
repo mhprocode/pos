@@ -29,7 +29,19 @@
     <x-pos.rangetanggal />
 
     <x-pos.select name="jenis_mutasi" label="Jenis Mutasi" id="mutasi-jenis"
-                  :options="['masuk' => 'Stok Masuk', 'keluar' => 'Stok Keluar', 'koreksi' => 'Koreksi Fisik', 'rusak' => 'Rusak / Terbuang']"
+                  :options="[
+                      'masuk' => 'Semua Stok Masuk',
+                      'keluar' => 'Semua Stok Keluar',
+                      'pembelian' => 'Pembelian',
+                      'penjualan' => 'Penjualan',
+                      'batal_jual' => 'Batal Jual',
+                      'transfer_masuk' => 'Transfer Masuk',
+                      'transfer_keluar' => 'Transfer Keluar',
+                      'koreksi' => 'Koreksi Fisik',
+                      'selisih' => 'Selisih Shift',
+                      'rusak' => 'Rusak / Terbuang',
+                      'awal' => 'Saldo Awal',
+                  ]"
                   placeholder="Semua jenis" width="w-[13rem]" />
 </x-pos.filters>
 

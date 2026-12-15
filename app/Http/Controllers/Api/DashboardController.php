@@ -7,6 +7,7 @@ use App\Models\Absensi;
 use App\Models\KasShift;
 use App\Models\Outlet;
 use App\Models\Pesanan;
+use App\Support\GerbangPos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,11 +23,11 @@ class DashboardController extends Controller
         $user = $request->user();
         $outletId = $user->outlet_id ?? $request->query('outlet_id');
 
-        if (!$outletId) {
+        if (! $outletId) {
             return response()->json(['pesan' => 'Parameter outlet_id diperlukan.'], 422);
         }
 
-        if (!$user->canAccessOutlet((int) $outletId)) {
+        if (! $user->canAccessOutlet((int) $outletId)) {
             return response()->json(['pesan' => 'Anda tidak punya akses ke outlet ini.'], 403);
         }
 
@@ -118,6 +119,7 @@ class DashboardController extends Controller
             'total_transaksi' => $totalTrxToday,
             'kas_laci' => $kasLaciData,
             'absensi_kasir' => $absensiUser,
+            'gerbang_pos' => GerbangPos::periksa($user, (int) $outletId),
             'stok_menipis_count' => $totalBahanMenipis,
             'pesanan_terbaru' => $latestOrders,
         ], 200);

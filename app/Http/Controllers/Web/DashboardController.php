@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\JadwalKaryawan;
 use App\Models\Outlet;
 use App\Models\Pesanan;
+use App\Support\TanggalBisnis;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -18,11 +20,11 @@ class DashboardController extends Controller
         // Tentukan outlet yang aktif difilter
         $requestedOutletId = $request->query('outlet_id');
         // Authorization: user hanya boleh mengakses outlet yang diizinkan
-        if ($requestedOutletId && !$user->canAccessOutlet((int) $requestedOutletId)) {
+        if ($requestedOutletId && ! $user->canAccessOutlet((int) $requestedOutletId)) {
             return redirect()->route('web.dashboard')->with('error', 'Anda tidak memiliki akses ke outlet tersebut.');
         }
         $selectedOutletId = $requestedOutletId;
-        if (!$selectedOutletId && !$user->isOwner() && !$user->isAdmin() && $user->outlet_id) {
+        if (! $selectedOutletId && ! $user->isOwner() && ! $user->isAdmin() && $user->outlet_id) {
             $selectedOutletId = $user->outlet_id;
         }
 
@@ -34,16 +36,16 @@ class DashboardController extends Controller
         if ($selectedOutletId) {
             $queryOmsetToday->where('outlet_id', $selectedOutletId);
             $omsetToday = $queryOmsetToday->first();
-            $totalOmsetToday = $omsetToday ? (float)$omsetToday->omset : 0;
-            $totalTrxToday = $omsetToday ? (int)$omsetToday->jumlah_transaksi : 0;
-            $totalTunaiToday = $omsetToday ? (float)$omsetToday->tunai : 0;
-            $totalNonTunaiToday = $omsetToday ? (float)$omsetToday->non_tunai : 0;
+            $totalOmsetToday = $omsetToday ? (float) $omsetToday->omset : 0;
+            $totalTrxToday = $omsetToday ? (int) $omsetToday->jumlah_transaksi : 0;
+            $totalTunaiToday = $omsetToday ? (float) $omsetToday->tunai : 0;
+            $totalNonTunaiToday = $omsetToday ? (float) $omsetToday->non_tunai : 0;
         } else {
             $agg = $queryOmsetToday->selectRaw('COALESCE(SUM(omset), 0) as total_omset, COALESCE(SUM(jumlah_transaksi), 0) as total_trx, COALESCE(SUM(tunai), 0) as total_tunai, COALESCE(SUM(non_tunai), 0) as total_non_tunai')->first();
-            $totalOmsetToday = $agg ? (float)$agg->total_omset : 0;
-            $totalTrxToday = $agg ? (int)$agg->total_trx : 0;
-            $totalTunaiToday = $agg ? (float)$agg->total_tunai : 0;
-            $totalNonTunaiToday = $agg ? (float)$agg->total_non_tunai : 0;
+            $totalOmsetToday = $agg ? (float) $agg->total_omset : 0;
+            $totalTrxToday = $agg ? (int) $agg->total_trx : 0;
+            $totalTunaiToday = $agg ? (float) $agg->total_tunai : 0;
+            $totalNonTunaiToday = $agg ? (float) $agg->total_non_tunai : 0;
         }
         $avgTrxToday = $totalTrxToday > 0 ? ($totalOmsetToday / $totalTrxToday) : 0;
 
@@ -56,7 +58,14 @@ class DashboardController extends Controller
             $queryLabaKotor->where('p.outlet_id', $selectedOutletId);
         }
         $labaKotorData = $queryLabaKotor->selectRaw('COALESCE(SUM(pi.subtotal - pi.hpp), 0) as laba_kotor')->first();
-        $labaKotorToday = (float)($labaKotorData->laba_kotor ?? 0);
+        $potonganQuery = DB::table('pesanan')
+            ->where('tanggal', $todayBusinessDate)
+            ->where('status', 'dibayar');
+        if ($selectedOutletId) {
+            $potonganQuery->where('outlet_id', $selectedOutletId);
+        }
+        $potonganToday = (float) ($potonganQuery->selectRaw('COALESCE(SUM(diskon + potongan_platform), 0) as total_potongan')->value('total_potongan') ?? 0);
+        $labaKotorToday = (float) ($labaKotorData->laba_kotor ?? 0) - $potonganToday;
 
         // 2. Grafik tren omset 7 hari terakhir
         //
@@ -91,7 +100,7 @@ class DashboardController extends Controller
             ->get();
 
         // 4. Produk Terlaris Bulan Ini
-        $currentMonth = date('Y-m');
+        $currentMonth = TanggalBisnis::bulan();
         $topProductsQuery = DB::table('v_produk_terlaris')
             ->where('bulan', $currentMonth);
         if ($selectedOutletId) {
@@ -133,9 +142,9 @@ class DashboardController extends Controller
         if ($selectedOutletId) {
             $queryOmsetYesterday->where('outlet_id', $selectedOutletId);
             $omsetYesterday = $queryOmsetYesterday->first();
-            $totalOmsetYesterday = $omsetYesterday ? (float)$omsetYesterday->omset : 0;
+            $totalOmsetYesterday = $omsetYesterday ? (float) $omsetYesterday->omset : 0;
         } else {
-            $totalOmsetYesterday = (float)($queryOmsetYesterday->sum('omset') ?? 0);
+            $totalOmsetYesterday = (float) ($queryOmsetYesterday->sum('omset') ?? 0);
         }
         $growthOmset = $totalOmsetYesterday > 0 ? round((($totalOmsetToday - $totalOmsetYesterday) / $totalOmsetYesterday) * 100, 1) : 0;
 
@@ -147,10 +156,10 @@ class DashboardController extends Controller
         $latestSelisih = $querySelisih->orderByDesc('tanggal')->limit(4)->get();
 
         // 9. Karyawan Terjadwal yang Belum Clock-in (PRD 12.2 "Perlu Perhatian")
-        $belumClockIn = \App\Models\JadwalKaryawan::with(['karyawan', 'shift', 'outlet'])
+        $belumClockIn = JadwalKaryawan::with(['karyawan', 'shift', 'outlet'])
             ->where('tanggal', $todayBusinessDate)
-            ->when($selectedOutletId, fn($q) => $q->where('outlet_id', $selectedOutletId))
-            ->whereDoesntHave('karyawan.absensi', function($q) use ($todayBusinessDate) {
+            ->when($selectedOutletId, fn ($q) => $q->where('outlet_id', $selectedOutletId))
+            ->whereDoesntHave('karyawan.absensi', function ($q) use ($todayBusinessDate) {
                 $q->where('tanggal', $todayBusinessDate);
             })
             ->limit(4)
@@ -163,7 +172,7 @@ class DashboardController extends Controller
         if ($selectedOutletId) {
             $queryBiaya->where('outlet_id', $selectedOutletId);
         }
-        $biayaToday = (float)($queryBiaya->sum('jumlah') ?? 0);
+        $biayaToday = (float) ($queryBiaya->sum('jumlah') ?? 0);
         $labaBersihToday = $labaKotorToday - $biayaToday;
 
         // 11. Monitoring Kehadiran Karyawan Hari Ini (Hadir vs Terjadwal)
@@ -183,12 +192,12 @@ class DashboardController extends Controller
         $queryKasShift = DB::table('v_kas_shift');
         if ($selectedOutletId) {
             $queryKasShift->where('outlet_id', $selectedOutletId);
-        } elseif (!empty($user->outlet_id)) {
+        } elseif (! empty($user->outlet_id)) {
             $queryKasShift->where('outlet_id', $user->outlet_id);
         }
         $latestKasShift = $queryKasShift->orderByDesc('tanggal')->orderByDesc('id')->limit(4)->get();
-        $kasSelisihList = $latestKasShift->filter(function($ks) {
-            return !is_null($ks->selisih) && abs((float)$ks->selisih) > 0;
+        $kasSelisihList = $latestKasShift->filter(function ($ks) {
+            return ! is_null($ks->selisih) && abs((float) $ks->selisih) > 0;
         });
 
         return view('dashboard.index', compact(

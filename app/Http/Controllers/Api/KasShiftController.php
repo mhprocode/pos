@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\KasShift;
+use App\Models\Shift;
+use App\Support\TanggalBisnis;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -14,7 +16,7 @@ class KasShiftController extends Controller
         $user = $request->user();
         $targetOutletId = $request->query('outlet_id') ? (int) $request->query('outlet_id') : $user->outlet_id;
 
-        if (!$targetOutletId || !$user->canAccessOutlet($targetOutletId)) {
+        if (! $targetOutletId || ! $user->canAccessOutlet($targetOutletId)) {
             return response()->json([
                 'aktif' => false,
                 'kas_shift' => null,
@@ -22,12 +24,12 @@ class KasShiftController extends Controller
             ]);
         }
 
-        $businessDate = DB::selectOne("SELECT DATE(DATE_SUB(NOW(), INTERVAL 4 HOUR)) AS tgl")->tgl ?? date('Y-m-d');
+        $businessDate = TanggalBisnis::tanggal();
 
         $activeShift = KasShift::with(['shift', 'outlet'])
             ->where('outlet_id', $targetOutletId)
             ->whereNull('kas_fisik')
-            ->whereIn('tanggal', [$businessDate, date('Y-m-d')])
+            ->whereIn('tanggal', array_unique([$businessDate, TanggalBisnis::sekarang()->toDateString()]))
             ->latest('id')
             ->first();
 
@@ -47,6 +49,10 @@ class KasShiftController extends Controller
     {
         $user = $request->user();
 
+        if ($request->has('modal_awal')) {
+            $request->merge(['modal_awal' => $this->cleanNumber($request->input('modal_awal'))]);
+        }
+
         $validated = $request->validate([
             'outlet_id' => 'nullable|exists:outlet,id',
             'shift_id' => 'required|exists:shift,id',
@@ -54,13 +60,21 @@ class KasShiftController extends Controller
             'catatan' => 'nullable|string|max:255',
         ]);
 
-        $targetOutletId = !empty($validated['outlet_id']) ? (int) $validated['outlet_id'] : $user->outlet_id;
+        $targetOutletId = ! empty($validated['outlet_id']) ? (int) $validated['outlet_id'] : $user->outlet_id;
 
-        if (!$targetOutletId || !$user->canAccessOutlet($targetOutletId)) {
+        if (! $targetOutletId || ! $user->canAccessOutlet($targetOutletId)) {
             return response()->json(['pesan' => 'Anda tidak punya akses ke outlet ini.'], 403);
         }
 
-        $businessDate = DB::selectOne("SELECT DATE(DATE_SUB(NOW(), INTERVAL 4 HOUR)) AS tgl")->tgl ?? date('Y-m-d');
+        $shiftMilikOutlet = Shift::where('id', $validated['shift_id'])
+            ->where('outlet_id', $targetOutletId)
+            ->where('aktif', true)
+            ->exists();
+        if (! $shiftMilikOutlet) {
+            return response()->json(['pesan' => 'Shift tidak valid untuk outlet ini.'], 422);
+        }
+
+        $businessDate = TanggalBisnis::tanggal();
 
         // Cek jika kas shift untuk outlet dan shift ini sudah ada
         $existing = KasShift::where('outlet_id', $targetOutletId)
@@ -94,6 +108,10 @@ class KasShiftController extends Controller
     {
         $user = $request->user();
 
+        if ($request->has('kas_fisik')) {
+            $request->merge(['kas_fisik' => $this->cleanNumber($request->input('kas_fisik'))]);
+        }
+
         $validated = $request->validate([
             'kas_shift_id' => 'required|exists:kas_shift,id',
             'kas_fisik' => 'required|numeric|min:0',
@@ -102,12 +120,16 @@ class KasShiftController extends Controller
 
         $kasShift = KasShift::findOrFail($validated['kas_shift_id']);
 
-        if (!$user->canAccessOutlet($kasShift->outlet_id)) {
+        if (! $user->canAccessOutlet($kasShift->outlet_id)) {
             return response()->json(['pesan' => 'Anda tidak punya akses ke outlet ini.'], 403);
         }
 
-        $catatanGabungan = $validated['catatan'] 
-            ? ($kasShift->catatan ? ($kasShift->catatan . ' | ' . $validated['catatan']) : $validated['catatan'])
+        if ($kasShift->kas_fisik !== null) {
+            return response()->json(['pesan' => 'Kas shift ini sudah ditutup sebelumnya.'], 422);
+        }
+
+        $catatanGabungan = $validated['catatan']
+            ? ($kasShift->catatan ? ($kasShift->catatan.' | '.$validated['catatan']) : $validated['catatan'])
             : $kasShift->catatan;
         if ($catatanGabungan && mb_strlen($catatanGabungan) > 250) {
             $catatanGabungan = mb_substr($catatanGabungan, -250);

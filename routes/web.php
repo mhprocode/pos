@@ -6,20 +6,20 @@ use App\Http\Controllers\Web\BiayaOperasionalController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\KaryawanController;
 use App\Http\Controllers\Web\KasbonController;
+use App\Http\Controllers\Web\KasShiftController;
 use App\Http\Controllers\Web\KunciOutletController;
 use App\Http\Controllers\Web\LandingController;
+use App\Http\Controllers\Web\LaporanController;
 use App\Http\Controllers\Web\LogAktivitasController;
 use App\Http\Controllers\Web\MemberController;
-use App\Http\Controllers\Web\PromoController;
-use App\Http\Controllers\Web\SupplierController;
-use App\Http\Controllers\Web\TransferStokController;
-use App\Http\Controllers\Web\KasShiftController;
-use App\Http\Controllers\Web\LaporanController;
 use App\Http\Controllers\Web\PembelianController;
 use App\Http\Controllers\Web\PengaturanController;
 use App\Http\Controllers\Web\PenjualanController;
 use App\Http\Controllers\Web\ProdukController;
+use App\Http\Controllers\Web\PromoController;
 use App\Http\Controllers\Web\StokShiftController;
+use App\Http\Controllers\Web\SupplierController;
+use App\Http\Controllers\Web\TransferStokController;
 use Illuminate\Support\Facades\Route;
 
 // Halaman depan publik: menu, harga, outlet, jam buka. Tanpa login, karena
@@ -246,4 +246,10 @@ Route::middleware(['auth', 'role:owner,admin,kasir', 'izin', 'kunci-outlet'])->g
     Route::post('/pengaturan/pengguna/{id}/password', [PengaturanController::class, 'updatePasswordPengguna'])->name('web.pengaturan.pengguna.password');
     Route::post('/pengaturan/pengguna/{id}/toggle', [PengaturanController::class, 'togglePengguna'])->name('web.pengaturan.pengguna.toggle');
     Route::delete('/pengaturan/pengguna/{id}', [PengaturanController::class, 'destroyPengguna'])->name('web.pengaturan.pengguna.destroy');
+
+    // Galeri Menu Landing Page (owner-only)
+    Route::post('/pengaturan/galeri', [PengaturanController::class, 'storeGaleri'])->name('web.pengaturan.galeri.store');
+    Route::put('/pengaturan/galeri/{id}', [PengaturanController::class, 'updateGaleri'])->name('web.pengaturan.galeri.update');
+    Route::post('/pengaturan/galeri/{id}/toggle', [PengaturanController::class, 'toggleGaleri'])->name('web.pengaturan.galeri.toggle');
+    Route::delete('/pengaturan/galeri/{id}', [PengaturanController::class, 'destroyGaleri'])->name('web.pengaturan.galeri.destroy');
 });

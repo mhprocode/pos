@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Outlet;
+use App\Support\TanggalBisnis;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class LaporanController extends Controller
@@ -60,11 +62,16 @@ class LaporanController extends Controller
         // yang berubah hanya cara membacanya: pembelian bahan menambah stok
         // (aset), sedangkan yang menjadi beban adalah HPP dari bahan yang
         // benar-benar terpakai. Karena itu pembelian tidak dikurangkan dua kali.
-        $queryLabaRugi = DB::table('v_laba_rugi_persediaan');
+        $batasBulan = Carbon::parse(TanggalBisnis::bulan().'-01')
+            ->subMonths(11)
+            ->format('Y-m');
+
+        $queryLabaRugi = DB::table('v_laba_rugi_persediaan')
+            ->where('bulan', '>=', $batasBulan);
         if ($selectedOutletId) {
             $queryLabaRugi->where('outlet_id', $selectedOutletId);
         }
-        $labaRugi = $queryLabaRugi->orderByDesc('bulan')->limit(12)->get();
+        $labaRugi = $queryLabaRugi->orderByDesc('bulan')->get();
 
         // 1b. Penyeimbang persediaan.
         //
@@ -116,15 +123,16 @@ class LaporanController extends Controller
         $nilaiPersediaanKini = (float) $nilaiPersediaanKini->sum('nilai');
 
         // 2. Omzet Bulanan
-        $queryOmsetBulanan = DB::table('v_omset_bulanan');
+        $queryOmsetBulanan = DB::table('v_omset_bulanan')
+            ->where('bulan', '>=', $batasBulan);
         if ($selectedOutletId) {
             $queryOmsetBulanan->where('outlet_id', $selectedOutletId);
         }
-        $omsetBulanan = $queryOmsetBulanan->orderByDesc('bulan')->limit(12)->get();
+        $omsetBulanan = $queryOmsetBulanan->orderByDesc('bulan')->get();
 
         // 3. Omzet per Shift
         $queryOmsetShift = DB::table('v_omset_per_shift')
-            ->where('tanggal', '>=', DB::raw("DATE_SUB(CURDATE(), INTERVAL 7 DAY)"));
+            ->where('tanggal', '>=', DB::raw('DATE_SUB(CURDATE(), INTERVAL 7 DAY)'));
         if ($selectedOutletId) {
             $queryOmsetShift->where('outlet_id', $selectedOutletId);
         }
@@ -156,7 +164,7 @@ class LaporanController extends Controller
 
         // 6. Omset Harian (14 Hari Terakhir - LAP-01)
         $queryHarian = DB::table('v_omset_harian')
-            ->where('tanggal', '>=', DB::raw("DATE_SUB(CURDATE(), INTERVAL 14 DAY)"));
+            ->where('tanggal', '>=', DB::raw('DATE_SUB(CURDATE(), INTERVAL 14 DAY)'));
         if ($selectedOutletId) {
             $queryHarian->where('outlet_id', $selectedOutletId);
         }
@@ -187,11 +195,11 @@ class LaporanController extends Controller
         // rugi tampil "Laba Kotor Rp 0 / Gross Margin 0%" padahal tabel di
         // bawahnya menulis -Rp 10.640.000: laporan keuangan yang menyembunyikan
         // kerugian, persis yang tidak boleh terjadi.
-        $totalPendapatan = (float)$labaRugi->sum('pendapatan');
-        $totalPotongan = (float)$labaRugi->sum('potongan_platform');
-        $totalHpp = (float)$labaRugi->sum('hpp');
-        $totalBiaya = (float)$labaRugi->sum('biaya_operasional');
-        $totalGaji = (float)$labaRugi->sum('gaji');
+        $totalPendapatan = (float) $labaRugi->sum('pendapatan');
+        $totalPotongan = (float) $labaRugi->sum('potongan_platform');
+        $totalHpp = (float) $labaRugi->sum('hpp');
+        $totalBiaya = (float) $labaRugi->sum('biaya_operasional');
+        $totalGaji = (float) $labaRugi->sum('gaji');
         $totalLabaKotor = $totalPendapatan - $totalPotongan - $totalHpp;
         $totalLabaBersih = $totalLabaKotor - $totalBiaya - $totalGaji;
         $marginKotorPersen = $totalPendapatan > 0 ? round(($totalLabaKotor / $totalPendapatan) * 100, 1) : 0;
@@ -233,16 +241,16 @@ class LaporanController extends Controller
         $kesehatanHpp = [
             'bahan_tanpa_harga' => $bahanTanpaHarga,
             'produk_hpp_bermasalah' => $produkHppBermasalah,
-            'hpp_terpakai' => (float)$labaRugi->sum('hpp'),
+            'hpp_terpakai' => (float) $labaRugi->sum('hpp'),
         ];
 
         return view('laporan.index', compact(
-            'outlets', 
-            'selectedOutletId', 
-            'labaRugi', 
-            'omsetBulanan', 
-            'omsetShift', 
-            'omsetMetode', 
+            'outlets',
+            'selectedOutletId',
+            'labaRugi',
+            'omsetBulanan',
+            'omsetShift',
+            'omsetMetode',
             'filterMetode',
             'produkTerlaris',
             'omsetHarian',
@@ -260,14 +268,14 @@ class LaporanController extends Controller
         $type = $request->query('type', 'laba_rugi');
         $selectedOutletId = $request->query('outlet_id');
 
-        $filename = "laporan_{$type}_" . date('Y_m_d') . ".csv";
+        $filename = "laporan_{$type}_".date('Y_m_d').'.csv';
 
         $headers = [
-            "Content-type" => "text/csv",
-            "Content-Disposition" => "attachment; filename=$filename",
-            "Pragma" => "no-cache",
-            "Cache-Control" => "must-revalidate, post-check=0, pre-check=0",
-            "Expires" => "0"
+            'Content-type' => 'text/csv',
+            'Content-Disposition' => "attachment; filename=$filename",
+            'Pragma' => 'no-cache',
+            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires' => '0',
         ];
 
         $callback = function () use ($type, $selectedOutletId) {
@@ -280,7 +288,9 @@ class LaporanController extends Controller
                 fputcsv($handle, ['Bulan', 'Pendapatan Bersih', 'Potongan Platform', 'HPP (Bahan Baku)', 'Laba Kotor', 'Margin Kotor %', 'Biaya Operasional', 'Beban Gaji', 'Laba Bersih', 'Net Margin %']);
 
                 $query = DB::table('v_laba_rugi_bulanan');
-                if ($selectedOutletId) $query->where('outlet_id', $selectedOutletId);
+                if ($selectedOutletId) {
+                    $query->where('outlet_id', $selectedOutletId);
+                }
                 $rows = $query->orderByDesc('bulan')->get();
 
                 foreach ($rows as $r) {
@@ -296,11 +306,11 @@ class LaporanController extends Controller
                         $r->potongan_platform,
                         $r->hpp,
                         $labaKotor,
-                        $marginKotor . '%',
+                        $marginKotor.'%',
                         $r->biaya_operasional,
                         $r->gaji,
                         $r->laba_bersih,
-                        $marginBersih . '%',
+                        $marginBersih.'%',
                     ]);
                 }
             } elseif ($type === 'kas_shift') {
@@ -310,7 +320,9 @@ class LaporanController extends Controller
                 fputcsv($handle, ['Tanggal', 'Outlet', 'Shift', 'Kasir', 'Modal Awal', 'Penjualan Tunai', 'Kas Seharusnya', 'Kas Fisik Laci', 'Selisih', 'Status', 'Catatan']);
 
                 $query = DB::table('v_kas_shift');
-                if ($selectedOutletId) $query->where('outlet_id', $selectedOutletId);
+                if ($selectedOutletId) {
+                    $query->where('outlet_id', $selectedOutletId);
+                }
                 $rows = $query->orderByDesc('tanggal')->orderByDesc('id')->get();
 
                 foreach ($rows as $r) {
@@ -335,7 +347,9 @@ class LaporanController extends Controller
                 fputcsv($handle, ['Tanggal', 'Jumlah Transaksi', 'Subtotal', 'Diskon', 'Pajak', 'Omset Bersih', 'Rata-rata Transaksi']);
 
                 $query = DB::table('v_omset_harian');
-                if ($selectedOutletId) $query->where('outlet_id', $selectedOutletId);
+                if ($selectedOutletId) {
+                    $query->where('outlet_id', $selectedOutletId);
+                }
                 $rows = $query->orderByDesc('tanggal')->get();
 
                 foreach ($rows as $r) {
@@ -356,7 +370,9 @@ class LaporanController extends Controller
                 fputcsv($handle, ['Bulan', 'Jumlah Transaksi', 'Diskon Diberikan', 'Total Omset Bersih']);
 
                 $query = DB::table('v_omset_bulanan');
-                if ($selectedOutletId) $query->where('outlet_id', $selectedOutletId);
+                if ($selectedOutletId) {
+                    $query->where('outlet_id', $selectedOutletId);
+                }
                 $rows = $query->orderByDesc('bulan')->get();
 
                 foreach ($rows as $r) {
@@ -388,11 +404,11 @@ class LaporanController extends Controller
             // Nama file ikut periode supaya tidak tertukar dengan ekspor lama.
             [$m, $a] = $this->periodeMetode($request);
             $labelPeriode = $m || $a
-                ? ($m ? $m->format('d_m_Y') : 'awal') . '_sampai_' . ($a ? $a->format('d_m_Y') : 'kini')
+                ? ($m ? $m->format('d_m_Y') : 'awal').'_sampai_'.($a ? $a->format('d_m_Y') : 'kini')
                 : '30_hari_terakhir';
             $filename = "laporan_metode_pembayaran_{$labelPeriode}.xls";
         } else {
-            $filename = "laporan_{$type}_" . date('Y_m_d') . '.xls';
+            $filename = "laporan_{$type}_".date('Y_m_d').'.xls';
         }
 
         if ($type === 'metode_pembayaran') {
@@ -400,51 +416,55 @@ class LaporanController extends Controller
             $rows = $this->queryOmsetMetode($selectedOutletId, $tanggalMulai, $tanggalAkhir)->get();
 
             $periodeTxt = ($tanggalMulai ? $tanggalMulai->format('d/m/Y') : '30 hari terakhir')
-                . ' s/d ' . ($tanggalAkhir ? $tanggalAkhir->format('d/m/Y') : now()->format('d/m/Y'));
+                .' s/d '.($tanggalAkhir ? $tanggalAkhir->format('d/m/Y') : now()->format('d/m/Y'));
             $outletNama = $selectedOutletId
-                ? (Outlet::find($selectedOutletId)->nama ?? ('Outlet #' . $selectedOutletId))
+                ? (Outlet::find($selectedOutletId)->nama ?? ('Outlet #'.$selectedOutletId))
                 : 'Semua Outlet (Konsolidasian)';
 
             $html = '<table border="1">'
-                . '<tr><td colspan="3"><b>LAPORAN OMSET PER METODE PEMBAYARAN - BANG AMIR KEBAB</b></td></tr>'
-                . '<tr><td>Periode</td><td colspan="2">' . e($periodeTxt) . '</td></tr>'
-                . '<tr><td>Outlet</td><td colspan="2">' . e($outletNama) . '</td></tr>'
-                . '<tr><td>Dibuat</td><td colspan="2">' . date('d/m/Y H:i') . '</td></tr>'
-                . '<tr><th>Metode Bayar</th><th>Transaksi</th><th>Total Penerimaan</th></tr>';
+                .'<tr><td colspan="3"><b>LAPORAN OMSET PER METODE PEMBAYARAN - BANG AMIR KEBAB</b></td></tr>'
+                .'<tr><td>Periode</td><td colspan="2">'.e($periodeTxt).'</td></tr>'
+                .'<tr><td>Outlet</td><td colspan="2">'.e($outletNama).'</td></tr>'
+                .'<tr><td>Dibuat</td><td colspan="2">'.date('d/m/Y H:i').'</td></tr>'
+                .'<tr><th>Metode Bayar</th><th>Transaksi</th><th>Total Penerimaan</th></tr>';
             $totalSemua = 0;
             $trxSemua = 0;
             foreach ($rows as $r) {
                 $totalSemua += (float) $r->total;
                 $trxSemua += (float) $r->trx;
-                $html .= '<tr><td>' . e(strtoupper($r->metode_bayar)) . '</td>'
-                    . '<td>' . (int) $r->trx . '</td>'
-                    . '<td>' . (float) $r->total . '</td></tr>';
+                $html .= '<tr><td>'.e(strtoupper($r->metode_bayar)).'</td>'
+                    .'<td>'.(int) $r->trx.'</td>'
+                    .'<td>'.(float) $r->total.'</td></tr>';
             }
-            $html .= '<tr><td><b>TOTAL</b></td><td><b>' . (int) $trxSemua . '</b></td><td><b>' . (float) $totalSemua . '</b></td></tr>'
-                . '</table>';
+            $html .= '<tr><td><b>TOTAL</b></td><td><b>'.(int) $trxSemua.'</b></td><td><b>'.(float) $totalSemua.'</b></td></tr>'
+                .'</table>';
         } elseif ($type === 'kas_shift') {
             $query = DB::table('v_kas_shift');
-            if ($selectedOutletId) $query->where('outlet_id', $selectedOutletId);
+            if ($selectedOutletId) {
+                $query->where('outlet_id', $selectedOutletId);
+            }
             $rows = $query->orderByDesc('tanggal')->orderByDesc('id')->get();
             $html = '<table border="1"><tr><th>Tanggal</th><th>Outlet</th><th>Shift</th><th>Modal Awal</th><th>Tunai</th><th>Seharusnya</th><th>Fisik</th><th>Selisih</th></tr>';
             foreach ($rows as $r) {
-                $html .= '<tr><td>' . e($r->tanggal) . '</td><td>' . e($r->outlet) . '</td><td>' . e($r->shift) . '</td>'
-                    . '<td>' . (float) $r->modal_awal . '</td><td>' . (float) $r->penjualan_tunai . '</td>'
-                    . '<td>' . (float) $r->kas_seharusnya . '</td><td>' . (float) ($r->kas_fisik ?? 0) . '</td>'
-                    . '<td>' . (float) ($r->selisih ?? 0) . '</td></tr>';
+                $html .= '<tr><td>'.e($r->tanggal).'</td><td>'.e($r->outlet).'</td><td>'.e($r->shift).'</td>'
+                    .'<td>'.(float) $r->modal_awal.'</td><td>'.(float) $r->penjualan_tunai.'</td>'
+                    .'<td>'.(float) $r->kas_seharusnya.'</td><td>'.(float) ($r->kas_fisik ?? 0).'</td>'
+                    .'<td>'.(float) ($r->selisih ?? 0).'</td></tr>';
             }
             $html .= '</table>';
         } else {
             $query = DB::table('v_laba_rugi_bulanan');
-            if ($selectedOutletId) $query->where('outlet_id', $selectedOutletId);
+            if ($selectedOutletId) {
+                $query->where('outlet_id', $selectedOutletId);
+            }
             $rows = $query->orderByDesc('bulan')->get();
             $html = '<table border="1"><tr><th>Bulan</th><th>Pendapatan</th><th>Potongan Platform</th><th>HPP</th><th>Laba Kotor</th><th>Biaya</th><th>Gaji</th><th>Laba Bersih</th></tr>';
             foreach ($rows as $r) {
                 $labaKotor = $r->pendapatan - $r->potongan_platform - $r->hpp;
-                $html .= '<tr><td>' . e($r->bulan) . '</td><td>' . (float) $r->pendapatan . '</td>'
-                    . '<td>' . (float) $r->potongan_platform . '</td><td>' . (float) $r->hpp . '</td>'
-                    . '<td>' . (float) $labaKotor . '</td><td>' . (float) $r->biaya_operasional . '</td>'
-                    . '<td>' . (float) $r->gaji . '</td><td>' . (float) $r->laba_bersih . '</td></tr>';
+                $html .= '<tr><td>'.e($r->bulan).'</td><td>'.(float) $r->pendapatan.'</td>'
+                    .'<td>'.(float) $r->potongan_platform.'</td><td>'.(float) $r->hpp.'</td>'
+                    .'<td>'.(float) $labaKotor.'</td><td>'.(float) $r->biaya_operasional.'</td>'
+                    .'<td>'.(float) $r->gaji.'</td><td>'.(float) $r->laba_bersih.'</td></tr>';
             }
             $html .= '</table>';
         }

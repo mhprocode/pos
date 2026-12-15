@@ -28,7 +28,7 @@ final class FotoProduk
      * Simpan foto baru untuk produk. Kembalikan path relatif terhadap disk
      * public (mis. "produk/12-1735...webp") atau null bila gagal memproses.
      */
-    public static function simpan(UploadedFile $file, int $idProduk): ?string
+    public static function simpan(UploadedFile $file, int $idProduk, string $dir = self::DIR): ?string
     {
         $isi = @file_get_contents($file->getRealPath());
         if ($isi === false || $isi === '') {
@@ -57,21 +57,21 @@ final class FotoProduk
             imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
             imagecopyresampled($dst, $src, 0, 0, 0, 0, $tujuLebar, $tujuTinggi, $lebar, $tinggi);
 
-            $nama = self::DIR . '/' . $idProduk . '-' . time() . '-' . random_int(1000, 9999);
+            $nama = $dir.'/'.$idProduk.'-'.time().'-'.random_int(1000, 9999);
 
             // GD menulis lewat path filesystem langsung — pastikan
             // foldernya sudah ada sebelum encode.
-            Storage::disk('public')->makeDirectory(self::DIR);
+            Storage::disk('public')->makeDirectory($dir);
 
             if (function_exists('imagewebp')) {
-                $path = $nama . '.webp';
+                $path = $nama.'.webp';
                 $ok = imagewebp($dst, Storage::disk('public')->path($path), 82);
             } else {
-                $path = $nama . '.jpg';
+                $path = $nama.'.jpg';
                 $ok = imagejpeg($dst, Storage::disk('public')->path($path), 85);
             }
 
-            if (!$ok) {
+            if (! $ok) {
                 return null;
             }
 
@@ -87,7 +87,7 @@ final class FotoProduk
     /** Buang berkas foto (dipakai saat ganti dan hapus). Aman dipanggil null. */
     public static function hapus(?string $path): void
     {
-        if ($path !== null && $path !== '') {
+        if ($path !== null && $path !== '' && ! str_starts_with($path, 'brand/')) {
             Storage::disk('public')->delete($path);
         }
     }

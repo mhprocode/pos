@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\GaleriLanding;
 use App\Models\KategoriProduk;
 use App\Models\Outlet;
 use App\Models\Produk;
@@ -10,9 +11,9 @@ use App\Models\ProdukOutlet;
 use App\Support\Angka;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Halaman depan publik (tanpa login): menu, harga, outlet, dan jam buka.
@@ -55,10 +56,15 @@ class LandingController extends Controller
 
         $waktu = $this->waktuSekarang();
         $menu = $this->susunMenu($outlets);
+        $galeriMenu = GaleriLanding::where('aktif', true)
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->get();
 
         return view('landing.index', [
             'outlets' => $outlets->map(fn (Outlet $outlet) => $this->outletPublik($outlet, $waktu)),
             'menu' => $menu['grup'],
+            'galeriMenu' => $galeriMenu,
             'jumlahMenu' => $menu['jumlah'],
             'hargaMin' => $menu['harga_min'],
             'hargaMax' => $menu['harga_max'],
@@ -77,9 +83,9 @@ class LandingController extends Controller
     private function susunMenu(Collection $outlets): array
     {
         $produk = Produk::with([
-                'grupOpsi' => fn ($query) => $query->where('aktif', true)->orderBy('urutan'),
-                'grupOpsi.opsi' => fn ($query) => $query->where('aktif', true)->orderBy('urutan'),
-            ])
+            'grupOpsi' => fn ($query) => $query->where('aktif', true)->orderBy('urutan'),
+            'grupOpsi.opsi' => fn ($query) => $query->where('aktif', true)->orderBy('urutan'),
+        ])
             ->where('aktif', true)
             ->orderBy('urutan')
             ->orderBy('nama')
@@ -108,13 +114,13 @@ class LandingController extends Controller
                 // Path foto publik dari master produk; null bila belum dipasang.
                 'foto' => $item->foto,
                 'harga_tampil' => $hargaMin < $hargaMax
-                    ? 'mulai ' . Angka::rupiah($hargaMin)
+                    ? 'mulai '.Angka::rupiah($hargaMin)
                     : Angka::rupiah($hargaMin),
                 'harga_min' => $hargaMin,
                 'harga_max' => $hargaMax,
                 // Teks gabungan untuk pencarian di sisi klien; view hanya
                 // memakai 'opsi' untuk tampilannya.
-                'cari' => Str::lower($item->nama . ' ' . $this->opsiTeks($opsi)),
+                'cari' => Str::lower($item->nama.' '.$this->opsiTeks($opsi)),
                 'opsi' => $opsi,
             ];
         }
@@ -203,7 +209,7 @@ class LandingController extends Controller
             $isi = $grupOpsi->tipe === 'tambahan'
                 ? $grupOpsi->opsi
                     ->filter(fn ($opsi) => (float) $opsi->harga_tambah > 0)
-                    ->map(fn ($opsi) => $opsi->nama . ' +' . Angka::rupiah($opsi->harga_tambah))
+                    ->map(fn ($opsi) => $opsi->nama.' +'.Angka::rupiah($opsi->harga_tambah))
                     ->values()
                     ->all()
                 : $grupOpsi->opsi->pluck('nama')->all();
@@ -228,7 +234,7 @@ class LandingController extends Controller
         $teks = [];
 
         foreach ($grup as $baris) {
-            $teks[] = $baris['nama'] . ' ' . implode(' ', $baris['isi']);
+            $teks[] = $baris['nama'].' '.implode(' ', $baris['isi']);
         }
 
         return implode(' ', $teks);
@@ -245,7 +251,7 @@ class LandingController extends Controller
             'anchor' => 'outlet-'.(Str::slug((string) $outlet->kode) ?: $outlet->id),
             'alamat' => $outlet->alamat,
             'telepon' => $telepon !== '' ? $telepon : null,
-            'telepon_tautan' => $telepon !== '' ? 'tel:' . preg_replace('/[^0-9+]/', '', $telepon) : null,
+            'telepon_tautan' => $telepon !== '' ? 'tel:'.preg_replace('/[^0-9+]/', '', $telepon) : null,
             'whatsapp' => $this->tautanWhatsapp($telepon),
             'peta' => $this->tautanPeta($outlet),
             'jam' => $this->ringkasJam($outlet),
@@ -288,7 +294,7 @@ class LandingController extends Controller
                 continue;
             }
 
-            $kunci = $t->status ? $this->jam($t->waktu_buka) . '-' . $this->jam($t->waktu_tutup) : 'tutup';
+            $kunci = $t->status ? $this->jam($t->waktu_buka).'-'.$this->jam($t->waktu_tutup) : 'tutup';
             $index = array_key_last($rentang);
 
             if ($index !== null && $rentang[$index]['kunci'] === $kunci) {
@@ -308,8 +314,8 @@ class LandingController extends Controller
         }
 
         return array_map(fn ($r) => [
-            'hari' => $r['mulai'] === $r['selesai'] ? $r['mulai'] : $r['mulai'] . '–' . $r['selesai'],
-            'jam' => $r['status'] ? $r['buka'] . '–' . $r['tutup'] : null,
+            'hari' => $r['mulai'] === $r['selesai'] ? $r['mulai'] : $r['mulai'].'–'.$r['selesai'],
+            'jam' => $r['status'] ? $r['buka'].'–'.$r['tutup'] : null,
         ], $rentang);
     }
 
@@ -339,17 +345,17 @@ class LandingController extends Controller
         return [
             'buka' => $terbuka,
             'label' => $terbuka ? 'Buka sekarang' : 'Tutup',
-            'detail' => $terbuka ? 'tutup ' . $tutup : 'buka ' . $buka,
+            'detail' => $terbuka ? 'tutup '.$tutup : 'buka '.$buka,
         ];
     }
 
     private function tautanPeta(Outlet $outlet): ?string
     {
         $tujuan = $outlet->latitude && $outlet->longitude
-            ? $outlet->latitude . ',' . $outlet->longitude
+            ? $outlet->latitude.','.$outlet->longitude
             : $outlet->alamat;
 
-        return $tujuan ? 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($tujuan) : null;
+        return $tujuan ? 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($tujuan) : null;
     }
 
     private function tautanWhatsapp(string $telepon): ?string
@@ -361,12 +367,12 @@ class LandingController extends Controller
         }
 
         if (str_starts_with($angka, '0')) {
-            $angka = '62' . substr($angka, 1);
+            $angka = '62'.substr($angka, 1);
         } elseif (str_starts_with($angka, '8')) {
-            $angka = '62' . $angka;
+            $angka = '62'.$angka;
         }
 
-        return 'https://wa.me/' . $angka;
+        return 'https://wa.me/'.$angka;
     }
 
     /** Data terstruktur schema.org agar Google mengenali outlet & jam bukanya. */
@@ -379,7 +385,7 @@ class LandingController extends Controller
                 ->filter(fn ($t) => $t->status && isset(self::HARI_SCHEMA[$t->hari]))
                 ->map(fn ($t) => [
                     '@type' => 'OpeningHoursSpecification',
-                    'dayOfWeek' => 'https://schema.org/' . self::HARI_SCHEMA[$t->hari],
+                    'dayOfWeek' => 'https://schema.org/'.self::HARI_SCHEMA[$t->hari],
                     'opens' => $this->jam($t->waktu_buka),
                     'closes' => $this->jam($t->waktu_tutup),
                 ])

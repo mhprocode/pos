@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Bahan;
 use App\Models\MetodeBayar;
 use App\Models\Outlet;
 use App\Models\Pengguna;
@@ -22,7 +21,9 @@ class ApiPosTest extends TestCase
     }
 
     protected Pengguna $kasir;
+
     protected Outlet $outlet;
+
     protected string $token;
 
     protected function setUp(): void
@@ -34,6 +35,7 @@ class ApiPosTest extends TestCase
 
         $this->kasir = Pengguna::where('username', 'kasir1')->first();
         $this->outlet = Outlet::where('kode', 'KB1')->first();
+        $this->siapkanGerbangPos($this->kasir);
         $this->token = $this->kasir->createToken('TestDevice')->plainTextToken;
     }
 
@@ -86,7 +88,7 @@ class ApiPosTest extends TestCase
 
     public function test_kasir_dapat_melihat_daftar_produk_dan_stok(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/v1/produk');
 
         $response->assertStatus(200)
@@ -114,9 +116,9 @@ class ApiPosTest extends TestCase
         $metodeTunai = MetodeBayar::where('jenis', 'tunai')->first();
 
         // 1. Buat pesanan draft
-        $orderResponse = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $orderResponse = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/v1/pesanan', [
-                'kunci_unik' => 'test-' . uniqid(),
+                'kunci_unik' => 'test-'.uniqid(),
                 'jenis_pesanan' => 'bungkus',
                 'nama_pelanggan' => 'Pelanggan Uji',
                 'no_telepon_pelanggan' => '081234567899',
@@ -147,7 +149,7 @@ class ApiPosTest extends TestCase
 
         // 2. Bayar pesanan dengan uang pas / lebih
         $uangDiterima = 50000;
-        $payResponse = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $payResponse = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson("/api/v1/pesanan/{$pesananId}/bayar", [
                 'metode_bayar_id' => $metodeTunai->id,
                 'uang_diterima' => $uangDiterima,
@@ -162,7 +164,7 @@ class ApiPosTest extends TestCase
             ]);
 
         // 3. Ambil data struk
-        $strukResponse = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $strukResponse = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson("/api/v1/pesanan/{$pesananId}/struk");
 
         $strukResponse->assertStatus(200)
@@ -191,9 +193,9 @@ class ApiPosTest extends TestCase
         $produk = Produk::where('kode', 'KBB-01')->first();
         $metodeTunai = MetodeBayar::where('jenis', 'tunai')->first();
 
-        $orderResponse = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $orderResponse = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/v1/pesanan', [
-                'kunci_unik' => 'test-' . uniqid(),
+                'kunci_unik' => 'test-'.uniqid(),
                 'jenis_pesanan' => 'makan_di_tempat',
                 'nama_pelanggan' => 'Uji Kurang',
                 'item' => [
@@ -207,7 +209,7 @@ class ApiPosTest extends TestCase
         $pesananId = $orderResponse->json('pesanan_id');
 
         // Bayar kurang: harga 15.000, bayar 10.000
-        $payResponse = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $payResponse = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson("/api/v1/pesanan/{$pesananId}/bayar", [
                 'metode_bayar_id' => $metodeTunai->id,
                 'uang_diterima' => 10000,
@@ -226,7 +228,7 @@ class ApiPosTest extends TestCase
      */
     public function test_daftar_produk_menyertakan_batas_stok_per_jenis_pesanan(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/v1/produk');
 
         $response->assertStatus(200)->assertJsonStructure([
@@ -258,9 +260,9 @@ class ApiPosTest extends TestCase
     {
         $produk = Produk::where('kode', 'KBB-01')->first();
 
-        $orderResponse = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $orderResponse = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/v1/pesanan', [
-                'kunci_unik' => 'test-' . uniqid(),
+                'kunci_unik' => 'test-'.uniqid(),
                 'jenis_pesanan' => 'bungkus',
                 'item' => [[
                     'produk_id' => $produk->id_produk,
@@ -271,7 +273,7 @@ class ApiPosTest extends TestCase
             ]);
         $pesananId = $orderResponse->json('pesanan_id');
 
-        $item = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $item = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson("/api/v1/pesanan/{$pesananId}/struk")
             ->assertStatus(200)->json('items.0');
 
@@ -283,7 +285,7 @@ class ApiPosTest extends TestCase
     /** Chip "Terlaris" di POS (PRD 11.2) memakai view v_produk_terlaris. */
     public function test_daftar_produk_menyertakan_daftar_terlaris(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/v1/produk');
 
         $response->assertStatus(200)->assertJsonStructure(['terlaris']);
@@ -303,15 +305,15 @@ class ApiPosTest extends TestCase
     {
         $produk = Produk::where('kode', 'KBB-01')->first();
 
-        $orderResponse = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $orderResponse = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/v1/pesanan', [
-                'kunci_unik' => 'test-' . uniqid(),
+                'kunci_unik' => 'test-'.uniqid(),
                 'jenis_pesanan' => 'bungkus',
                 'item' => [['produk_id' => $produk->id_produk, 'jumlah' => 1]],
             ]);
         $pesananId = $orderResponse->json('pesanan_id');
 
-        $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->deleteJson("/api/v1/pesanan/{$pesananId}")
             ->assertStatus(200);
 
@@ -325,20 +327,20 @@ class ApiPosTest extends TestCase
         $produk = Produk::where('kode', 'KBB-01')->first();
         $metodeTunai = MetodeBayar::where('jenis', 'tunai')->first();
 
-        $pesananId = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $pesananId = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/v1/pesanan', [
-                'kunci_unik' => 'test-' . uniqid(),
+                'kunci_unik' => 'test-'.uniqid(),
                 'jenis_pesanan' => 'bungkus',
                 'item' => [['produk_id' => $produk->id_produk, 'jumlah' => 1]],
             ])->json('pesanan_id');
 
-        $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson("/api/v1/pesanan/{$pesananId}/bayar", [
                 'metode_bayar_id' => $metodeTunai->id,
                 'uang_diterima' => 15000,
             ])->assertStatus(200);
 
-        $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->deleteJson("/api/v1/pesanan/{$pesananId}")
             ->assertStatus(422);
 

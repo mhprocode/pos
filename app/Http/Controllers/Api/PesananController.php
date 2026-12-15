@@ -4,20 +4,25 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\KasShift;
+use App\Models\Member;
 use App\Models\OpsiProduk;
 use App\Models\Pesanan;
 use App\Models\PesananItem;
 use App\Models\PesananItemOpsi;
 use App\Models\PesananItemTanpa;
 use App\Models\Produk;
+use App\Models\Promo;
 use App\Models\Shift;
 use App\Services\DatabaseProcedureService;
 use App\Support\Diskon;
+use App\Support\GerbangPos;
 use App\Support\JejakAudit;
+use App\Support\TanggalBisnis;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class PesananController extends Controller
@@ -31,7 +36,7 @@ class PesananController extends Controller
         $user = $request->user();
         $outletId = $user->outlet_id ?? $request->query('outlet_id');
 
-        if (!$outletId) {
+        if (! $outletId) {
             return response()->json(['pesan' => 'Parameter outlet_id diperlukan'], 422);
         }
 
@@ -154,7 +159,7 @@ class PesananController extends Controller
 
         $outletId = $user->outlet_id ?? $diminta;
 
-        if (!$outletId) {
+        if (! $outletId) {
             return response()->json(['pesan' => 'Outlet kasir tidak valid'], 422);
         }
 
@@ -163,8 +168,17 @@ class PesananController extends Controller
             return response()->json(['pesan' => 'Anda tidak punya akses ke outlet ini.'], 403);
         }
 
+        $gerbangPos = GerbangPos::periksa($user, (int) $outletId);
+        if (! $gerbangPos['lolos']) {
+            return response()->json([
+                'pesan' => $gerbangPos['pesan'],
+                'kode' => 'gerbang_pos_belum_lengkap',
+                'gerbang_pos' => $gerbangPos,
+            ], 422);
+        }
+
         // 1. Idempotensi: cek apakah kunci_unik sudah pernah diproses
-        if (!empty($validated['kunci_unik'])) {
+        if (! empty($validated['kunci_unik'])) {
             $existing = Pesanan::where('kunci_unik', $validated['kunci_unik'])->first();
             if ($existing) {
                 return response()->json($this->ringkasan($existing), 200);
@@ -225,14 +239,16 @@ class PesananController extends Controller
     private function diskonPromoApi(Pesanan $pesanan, ?string $kode): array
     {
         $kode = strtoupper(trim((string) ($kode ?? '')));
-        if ($kode === '') return ['nominal' => 0, 'kode' => null];
-        $promo = \App\Models\Promo::where('kode', $kode)->first();
-        if (! $promo || ! $promo->berlakuPada($pesanan->tanggal?->toDateString() ?? now()->toDateString())) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['promo_kode' => "Kode promo {$kode} tidak valid."]);
+        if ($kode === '') {
+            return ['nominal' => 0, 'kode' => null];
+        }
+        $promo = Promo::where('kode', $kode)->first();
+        if (! $promo || ! $promo->berlakuPada($pesanan->tanggal?->toDateString() ?? TanggalBisnis::tanggal())) {
+            throw ValidationException::withMessages(['promo_kode' => "Kode promo {$kode} tidak valid."]);
         }
         $nominal = $promo->hitungDiskon((float) $pesanan->subtotal);
         if ($nominal <= 0) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['promo_kode' => "Promo {$kode} butuh belanja minimal Rp " . number_format($promo->min_belanja, 0, ',', '.') . '.']);
+            throw ValidationException::withMessages(['promo_kode' => "Promo {$kode} butuh belanja minimal Rp ".number_format($promo->min_belanja, 0, ',', '.').'.']);
         }
 
         return ['nominal' => $nominal, 'kode' => $kode];
@@ -290,12 +306,14 @@ class PesananController extends Controller
             if ($diminta !== null && $user->outlet_id !== null && (int) $diminta !== (int) $user->outlet_id) {
                 $hasil[] = ['kunci_unik' => $order['kunci_unik'], 'sukses' => false,
                     'pesan' => 'Pesanan hanya bisa dicatat di outlet Anda sendiri.'];
+
                 continue;
             }
 
             $outletId = $user->outlet_id ?? $diminta;
             if (! $outletId || ! $user->canAccessOutlet((int) $outletId)) {
                 $hasil[] = ['kunci_unik' => $order['kunci_unik'], 'sukses' => false, 'pesan' => 'Akses outlet ditolak.'];
+
                 continue;
             }
             if ($existing = Pesanan::where('kunci_unik', $order['kunci_unik'])->first()) {
@@ -308,6 +326,7 @@ class PesananController extends Controller
                     continue;
                 }
                 $hasil[] = array_merge(['kunci_unik' => $order['kunci_unik'], 'sukses' => true, 'duplikat' => true], $this->ringkasan($existing));
+
                 continue;
             }
             try {
@@ -357,7 +376,7 @@ class PesananController extends Controller
             if ($pesanan->member_id) {
                 $poin = (int) floor(((float) $pesanan->total) / 10000);
                 if ($poin > 0) {
-                    \App\Models\Member::where('id', $pesanan->member_id)->increment('poin', $poin);
+                    Member::where('id', $pesanan->member_id)->increment('poin', $poin);
                 }
             }
             $hasil[] = array_merge(['kunci_unik' => $kunci, 'sukses' => true, 'lunas' => true], $penanda, $this->ringkasan($pesanan));
@@ -367,7 +386,7 @@ class PesananController extends Controller
                 : app(DatabaseProcedureService::class)->mapErrorMessage($e);
             $hasil[] = array_merge(
                 ['kunci_unik' => $kunci, 'sukses' => true, 'lunas' => false,
-                 'pesan' => 'Tersimpan sebagai draf: '.$pesan],
+                    'pesan' => 'Tersimpan sebagai draf: '.$pesan],
                 $penanda,
                 $this->ringkasan($pesanan)
             );
@@ -380,15 +399,15 @@ class PesananController extends Controller
         $shiftId = $data['shift_id'] ?? null;
         if (! $shiftId) {
             $shiftId = KasShift::where('outlet_id', $outletId)
-                ->where('tanggal', date('Y-m-d'))
+                ->where('tanggal', TanggalBisnis::tanggal())
                 ->whereNull('kas_fisik')
                 ->latest('id')
                 ->value('shift_id')
                 ?: Shift::where('outlet_id', $outletId)->where('aktif', true)->value('id');
         }
 
-        $member = !empty($data['member_id'])
-            ? \App\Models\Member::where('aktif', true)->find($data['member_id'])
+        $member = ! empty($data['member_id'])
+            ? Member::where('aktif', true)->find($data['member_id'])
             : null;
 
         DB::beginTransaction();
@@ -408,7 +427,7 @@ class PesananController extends Controller
                 'nama_pelanggan' => $member?->nama ?? ($data['nama_pelanggan'] ?? null),
                 'no_telepon_pelanggan' => $member?->no_telepon ?? ($data['no_telepon_pelanggan'] ?? null),
                 'member_id' => $member?->id,
-                'promo_kode' => !empty($data['promo_kode']) ? strtoupper(trim($data['promo_kode'])) : null,
+                'promo_kode' => ! empty($data['promo_kode']) ? strtoupper(trim($data['promo_kode'])) : null,
                 'catatan' => $data['catatan'] ?? null,
                 'diskon' => 0,
                 'status' => 'draft',
@@ -420,7 +439,7 @@ class PesananController extends Controller
             foreach ($data['item'] as $itemData) {
                 $produk = Produk::find($itemData['produk_id']);
                 $stokRow = $stokProduk->get($produk->id_produk);
-                $hargaSatuan = ($data['jenis_pesanan'] === 'online' && !empty($stokRow->harga_online))
+                $hargaSatuan = ($data['jenis_pesanan'] === 'online' && ! empty($stokRow->harga_online))
                     ? $stokRow->harga_online : ($stokRow->harga_jual ?? $produk->harga_jual);
                 $pi = PesananItem::create([
                     'pesanan_id' => $pesanan->id, 'produk_id' => $produk->id_produk,
@@ -428,13 +447,13 @@ class PesananController extends Controller
                     'harga_opsi' => 0, 'jumlah' => $itemData['jumlah'],
                     'subtotal' => 0, 'catatan' => $itemData['catatan'] ?? null,
                 ]);
-                if (!empty($itemData['opsi_ids'])) {
+                if (! empty($itemData['opsi_ids'])) {
                     foreach (OpsiProduk::whereIn('id', $itemData['opsi_ids'])->get() as $op) {
                         PesananItemOpsi::create(['pesanan_item_id' => $pi->id,
                             'opsi_id' => $op->id, 'nama_opsi' => $op->nama, 'harga_tambah' => $op->harga_tambah]);
                     }
                 }
-                if (!empty($itemData['tanpa_bahan_ids'])) {
+                if (! empty($itemData['tanpa_bahan_ids'])) {
                     foreach ($itemData['tanpa_bahan_ids'] as $bahanId) {
                         PesananItemTanpa::create(['pesanan_item_id' => $pi->id, 'bahan_id' => $bahanId]);
                     }
@@ -444,13 +463,18 @@ class PesananController extends Controller
             DatabaseProcedureService::statement('CALL sp_hitung_total_pesanan(?)', [$pesanan->id]);
             $pesanan->refresh();
             $diskonPromo = $this->diskonPromoApi($pesanan, $data['promo_kode'] ?? null);
-            $diskonInput = (float) ($data['diskon'] ?? 0) + $diskonPromo['nominal'];
-            $alasan = trim((string) ($data['diskon_alasan'] ?? ''));
-            if ($diskonPromo['nominal'] > 0) {
-                $alasan = trim($alasan . ' [Promo ' . $diskonPromo['kode'] . ']');
-            }
-            $diskon = Diskon::proses($diskonInput, (float) $pesanan->subtotal,
-                $alasan ?: null, $user);
+            $diskonManual = Diskon::proses(
+                (float) ($data['diskon'] ?? 0),
+                (float) $pesanan->subtotal,
+                $data['diskon_alasan'] ?? null,
+                $user,
+            );
+            $diskon = Diskon::gabungPromo(
+                $diskonManual,
+                (float) $diskonPromo['nominal'],
+                $diskonPromo['kode'],
+                (float) $pesanan->subtotal,
+            );
             $pesanan->update($diskon);
             // Panggil sp_hitung_total_pesanan sekali lagi setelah diskon diterapkan
             // agar total akhir sudah termasuk diskon (hanya 1 panggilan tambahan).
@@ -508,8 +532,8 @@ class PesananController extends Controller
 
         DB::beginTransaction();
         try {
-            $member = !empty($validated['member_id'])
-                ? \App\Models\Member::where('aktif', true)->find($validated['member_id'])
+            $member = ! empty($validated['member_id'])
+                ? Member::where('aktif', true)->find($validated['member_id'])
                 : null;
             $stokProduk = DB::table('v_stok_produk')
                 ->where('outlet_id', $pesanan->outlet_id)->get()->keyBy('produk_id');
@@ -524,7 +548,7 @@ class PesananController extends Controller
             foreach ($validated['item'] as $itemData) {
                 $produk = Produk::find($itemData['produk_id']);
                 $stokRow = $stokProduk->get($produk->id_produk);
-                $hargaSatuan = ($validated['jenis_pesanan'] === 'online' && !empty($stokRow->harga_online))
+                $hargaSatuan = ($validated['jenis_pesanan'] === 'online' && ! empty($stokRow->harga_online))
                     ? $stokRow->harga_online
                     : ($stokRow->harga_jual ?? $produk->harga_jual);
 
@@ -539,7 +563,7 @@ class PesananController extends Controller
                     'catatan' => $itemData['catatan'] ?? null,
                 ]);
 
-                if (!empty($itemData['opsi_ids'])) {
+                if (! empty($itemData['opsi_ids'])) {
                     $opsiList = OpsiProduk::whereIn('id', $itemData['opsi_ids'])->get();
                     foreach ($opsiList as $op) {
                         PesananItemOpsi::create([
@@ -550,7 +574,7 @@ class PesananController extends Controller
                         ]);
                     }
                 }
-                if (!empty($itemData['tanpa_bahan_ids'])) {
+                if (! empty($itemData['tanpa_bahan_ids'])) {
                     foreach ($itemData['tanpa_bahan_ids'] as $bahanId) {
                         PesananItemTanpa::create(['pesanan_item_id' => $pi->id, 'bahan_id' => $bahanId]);
                     }
@@ -564,7 +588,7 @@ class PesananController extends Controller
                 'nama_pelanggan' => $member?->nama ?? ($validated['nama_pelanggan'] ?? null),
                 'no_telepon_pelanggan' => $member?->no_telepon ?? ($validated['no_telepon_pelanggan'] ?? null),
                 'member_id' => $member?->id,
-                'promo_kode' => !empty($validated['promo_kode']) ? strtoupper(trim($validated['promo_kode'])) : null,
+                'promo_kode' => ! empty($validated['promo_kode']) ? strtoupper(trim($validated['promo_kode'])) : null,
                 'catatan' => $validated['catatan'] ?? null,
                 'diskon' => 0,
             ]);
@@ -573,8 +597,18 @@ class PesananController extends Controller
             $pesanan->refresh();
 
             $diskonPromo = $this->diskonPromoApi($pesanan, $validated['promo_kode'] ?? null);
-            $diskon = Diskon::proses((float) ($validated['diskon'] ?? 0) + $diskonPromo['nominal'], (float) $pesanan->subtotal,
-                trim(((string) ($validated['diskon_alasan'] ?? '')) . ($diskonPromo['nominal'] > 0 ? ' [Promo ' . $diskonPromo['kode'] . ']' : '')) ?: null, $user);
+            $diskonManual = Diskon::proses(
+                (float) ($validated['diskon'] ?? 0),
+                (float) $pesanan->subtotal,
+                $validated['diskon_alasan'] ?? null,
+                $user,
+            );
+            $diskon = Diskon::gabungPromo(
+                $diskonManual,
+                (float) $diskonPromo['nominal'],
+                $diskonPromo['kode'],
+                (float) $pesanan->subtotal,
+            );
             $pesanan->update($diskon);
             DatabaseProcedureService::statement('CALL sp_hitung_total_pesanan(?)', [$pesanan->id]);
             DB::commit();
@@ -606,7 +640,7 @@ class PesananController extends Controller
 
         foreach ($diminta as $produkId => $jumlah) {
             $baris = $stok->get($produkId);
-            $nama = $baris->nama ?? ('Produk #' . $produkId);
+            $nama = $baris->nama ?? ('Produk #'.$produkId);
 
             if (! $baris) {
                 throw ValidationException::withMessages([
@@ -626,7 +660,7 @@ class PesananController extends Controller
 
             if ($batas !== null && $jumlah > (float) $batas) {
                 throw ValidationException::withMessages([
-                    'item' => "Sisa porsi {$nama} hanya " . (float) $batas . ' untuk jenis pesanan ini.',
+                    'item' => "Sisa porsi {$nama} hanya ".(float) $batas.' untuk jenis pesanan ini.',
                 ]);
             }
         }
@@ -700,7 +734,7 @@ class PesananController extends Controller
         if ($pesanan->member_id) {
             $poin = (int) floor(((float) $pesanan->total) / 10000);
             if ($poin > 0) {
-                \App\Models\Member::where('id', $pesanan->member_id)->increment('poin', $poin);
+                Member::where('id', $pesanan->member_id)->increment('poin', $poin);
             }
         }
 
@@ -735,7 +769,7 @@ class PesananController extends Controller
         }
 
         $header = DB::table('v_struk')->where('pesanan_id', $id)->first();
-        if (!$header) {
+        if (! $header) {
             return response()->json(['pesan' => 'Struk pesanan tidak ditemukan.'], 404);
         }
 
@@ -759,6 +793,13 @@ class PesananController extends Controller
         ]);
 
         $user = $request->user();
+
+        if (! $user->isOwner() && ! $user->isAdmin()) {
+            return response()->json([
+                'pesan' => 'Hanya owner atau admin yang berhak membatalkan pesanan.',
+            ], 403);
+        }
+
         $pesanan = Pesanan::findOrFail($id);
 
         if (! $user->canAccessOutlet($pesanan->outlet_id)) {
@@ -774,8 +815,8 @@ class PesananController extends Controller
         try {
             DatabaseProcedureService::statement('CALL sp_batalkan_pesanan(?, ?, ?, ?)', [
                 $pesanan->id,
-                $user->id,
                 $validated['alasan'],
+                $user->id,
                 $kembalikanStok ? 1 : 0,
             ]);
 
@@ -801,9 +842,18 @@ class PesananController extends Controller
                 'no_struk' => $pesanan->no_struk,
                 'status' => $pesanan->status,
             ], 200);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
-            return response()->json(['pesan' => 'Gagal membatalkan pesanan: ' . $e->getMessage()], 500);
+            Log::error('Gagal membatalkan pesanan via API', [
+                'pesanan_id' => $pesanan->id,
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'pesan' => 'Gagal membatalkan pesanan. Silakan coba lagi atau hubungi admin.',
+            ], 500);
         }
     }
 }
-

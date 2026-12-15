@@ -4,7 +4,11 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bahan;
+use App\Models\GrupOpsi;
 use App\Models\KategoriProduk;
+use App\Models\KomponenPaket;
+use App\Models\OpsiBahan;
+use App\Models\OpsiProduk;
 use App\Models\Outlet;
 use App\Models\Produk;
 use App\Models\ProdukOutlet;
@@ -40,7 +44,7 @@ class ProdukController extends Controller
     {
         $kategori = KategoriProduk::orderBy('urutan')->pluck('nama', 'id');
 
-        return ServerTable::respond($request, function () use ($request, $kategori) {
+        return ServerTable::respond($request, function () use ($request) {
             $outlets = Outlet::where('aktif', true)->pluck('nama', 'id');
             $outletId = (int) $request->query('outlet_id', $outlets->keys()->first() ?? 1);
 
@@ -87,7 +91,7 @@ class ProdukController extends Controller
                     5 => 's.sisa_porsi',
                 ],
                 countersResolver: function (Builder $query) {
-                    $a = ServerTable::agregat(clone $query, "
+                    $a = ServerTable::agregat(clone $query, '
                             COUNT(*) AS total,
                             SUM(CASE WHEN p.aktif = 1 THEN 1 ELSE 0 END) AS aktif,
                             SUM(CASE WHEN COALESCE(s.sisa_porsi, 0) <= 0 THEN 1 ELSE 0 END) AS habis,
@@ -95,7 +99,7 @@ class ProdukController extends Controller
                             COALESCE(AVG(h.margin_persen), 0) AS margin_rata,
                             COALESCE(SUM(CASE WHEN p.aktif = 1 AND COALESCE(s.sisa_porsi, 0) > 0
                                 THEN s.sisa_porsi * p.harga_jual ELSE 0 END), 0) AS nilai_stok
-                        ");
+                        ');
 
                     return [
                         'total' => (int) $a->total,
@@ -107,41 +111,41 @@ class ProdukController extends Controller
                     ];
                 },
                 keyColumn: 'p.id_produk',
-                mapRow: fn ($rows) => $rows->map(function ($r) use ($outlets) {
+                mapRow: fn ($rows) => $rows->map(function ($r) {
                     $margin = $r->margin_persen === null ? null : (float) $r->margin_persen;
                     $sisa = $r->sisa_porsi === null ? null : (int) $r->sisa_porsi;
 
                     return [
-                        'kode' => '<span class="pos-cell-code">' . e($r->kode) . '</span>',
-                        'nama' => '<span class="pos-cell-title">' . e($r->nama) . '</span>'
-                            . '<div class="pos-cell-sub">' . e($r->kategori_nama ?: 'Tanpa kategori') . '</div>',
-                        'harga' => '<span class="pos-cell-money">' . e(Angka::rupiah($r->harga_outlet ?? $r->harga_jual)) . '</span>'
-                            . ($r->harga_online ? '<div class="pos-cell-sub">Online ' . e(Angka::rupiah($r->harga_online)) . '</div>' : ''),
+                        'kode' => '<span class="pos-cell-code">'.e($r->kode).'</span>',
+                        'nama' => '<span class="pos-cell-title">'.e($r->nama).'</span>'
+                            .'<div class="pos-cell-sub">'.e($r->kategori_nama ?: 'Tanpa kategori').'</div>',
+                        'harga' => '<span class="pos-cell-money">'.e(Angka::rupiah($r->harga_outlet ?? $r->harga_jual)).'</span>'
+                            .($r->harga_online ? '<div class="pos-cell-sub">Online '.e(Angka::rupiah($r->harga_online)).'</div>' : ''),
                         'hpp' => $r->hpp === null
                             ? '<span class="text-[var(--fg-subtle)]">Belum ada resep</span>'
-                            : '<span class="pos-cell-money">' . e(Angka::rupiah($r->hpp)) . '</span>',
+                            : '<span class="pos-cell-money">'.e(Angka::rupiah($r->hpp)).'</span>',
                         'margin' => $margin === null
                             ? '<span class="text-[var(--fg-subtle)]">—</span>'
-                            : '<span class="pos-badge pos-badge-' . ($margin < 0 ? 'negative' : ($margin < 30 ? 'caution' : 'positive')) . '">'
-                                . e(number_format($margin, 1, ',', '.')) . '%</span>',
+                            : '<span class="pos-badge pos-badge-'.($margin < 0 ? 'negative' : ($margin < 30 ? 'caution' : 'positive')).'">'
+                                .e(number_format($margin, 1, ',', '.')).'%</span>',
                         'sisa' => $sisa === null
                             ? '<span class="text-[var(--fg-subtle)]">—</span>'
-                            : '<span class="pos-cell-money' . ($sisa <= 0 ? ' text-[var(--negative-700)]' : '') . '">'
-                                . e(Angka::angka($sisa)) . ' porsi</span>',
-                        'status' => '<span class="pos-badge pos-badge-' . ($r->aktif ? 'positive' : 'neutral') . '">'
-                            . '<i class="pos-badge-dot" aria-hidden="true"></i>' . ($r->aktif ? 'Aktif' : 'Nonaktif') . '</span>',
+                            : '<span class="pos-cell-money'.($sisa <= 0 ? ' text-[var(--negative-700)]' : '').'">'
+                                .e(Angka::angka($sisa)).' porsi</span>',
+                        'status' => '<span class="pos-badge pos-badge-'.($r->aktif ? 'positive' : 'neutral').'">'
+                            .'<i class="pos-badge-dot" aria-hidden="true"></i>'.($r->aktif ? 'Aktif' : 'Nonaktif').'</span>',
                         'aksi' => '<div class="pos-row-actions">'
-                            . '<a class="pos-btn pos-btn-secondary pos-btn-sm" href="' . route('web.produk.resep', $r->id_produk) . '" title="Kelola resep">'
-                            . '<i class="fa-solid fa-book-open" aria-hidden="true"></i></a>'
-                            . '<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-foto-produk=\''
-                            . json_encode([
+                            .'<a class="pos-btn pos-btn-secondary pos-btn-sm" href="'.route('web.produk.resep', $r->id_produk).'" title="Kelola resep">'
+                            .'<i class="fa-solid fa-book-open" aria-hidden="true"></i></a>'
+                            .'<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-foto-produk=\''
+                            .json_encode([
                                 'id' => (int) $r->id_produk,
                                 'nama' => $r->nama,
                                 'foto' => $r->foto,
-                            ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . '\' title="Kelola foto">'
-                            . '<i class="fa-solid fa-image" aria-hidden="true"></i></button>'
-                            . '<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-edit-produk=\''
-                            . json_encode([
+                            ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP).'\' title="Kelola foto">'
+                            .'<i class="fa-solid fa-image" aria-hidden="true"></i></button>'
+                            .'<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-edit-produk=\''
+                            .json_encode([
                                 'id' => (int) $r->id_produk,
                                 'kode' => $r->kode,
                                 'nama' => $r->nama,
@@ -150,9 +154,9 @@ class ProdukController extends Controller
                                 'harga_jual' => (float) $r->harga_jual,
                                 'harga_online' => (float) $r->harga_online,
                                 'aktif' => (int) $r->aktif,
-                            ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . '\' title="Edit menu">'
-                            . '<i class="fa-solid fa-pen" aria-hidden="true"></i></button>'
-                            . '</div>',
+                            ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP).'\' title="Edit menu">'
+                            .'<i class="fa-solid fa-pen" aria-hidden="true"></i></button>'
+                            .'</div>',
                     ];
                 })->all(),
             );
@@ -171,7 +175,7 @@ class ProdukController extends Controller
         }
 
         // If kategori_id is missing or table is empty, auto-create default category
-        if (!$request->filled('kategori_id')) {
+        if (! $request->filled('kategori_id')) {
             $defaultKat = KategoriProduk::firstOrCreate(['nama' => 'Makanan'], ['urutan' => 1]);
             $request->merge(['kategori_id' => $defaultKat->id]);
         }
@@ -235,14 +239,14 @@ class ProdukController extends Controller
             $request->merge(['harga_online' => $this->cleanNumber($request->harga_online)]);
         }
 
-        if (!$request->filled('kategori_id')) {
+        if (! $request->filled('kategori_id')) {
             $defaultKat = KategoriProduk::firstOrCreate(['nama' => 'Makanan'], ['urutan' => 1]);
             $request->merge(['kategori_id' => $defaultKat->id]);
         }
 
         $validated = $request->validate([
             'nama' => 'required|string|max:100',
-            'kode' => 'required|string|max:20|unique:produk,kode,' . $produk->id_produk . ',id_produk',
+            'kode' => 'nullable|string|max:20|unique:produk,kode,'.$produk->id_produk.',id_produk',
             'kategori_id' => 'required|exists:kategori_produk,id',
             'jenis' => 'required|in:racikan,beli_jadi,paket',
             'harga_jual' => 'required|numeric|min:0',
@@ -250,16 +254,32 @@ class ProdukController extends Controller
             'aktif' => 'nullable',
         ]);
 
+        if (empty($validated['kode'])) {
+            unset($validated['kode']);
+        }
+
         $validated['aktif'] = $request->has('aktif') && ($request->aktif == '1' || $request->aktif === true || $request->aktif === 'on');
         $validated['harga_online'] = $validated['harga_online'] ?? $validated['harga_jual'];
 
+        $hargaLama = (float) $produk->harga_jual;
+        $hargaOnlineLama = (float) $produk->harga_online;
+
         $produk->update($validated);
 
-        // Update harga di produk_outlet juga jika belum dikustomisasi
-        ProdukOutlet::where('produk_id', $produk->id_produk)->update([
-            'harga_jual' => $produk->harga_jual,
-            'harga_online' => $produk->harga_online,
-        ]);
+        if ($request->boolean('terapkan_semua_outlet')) {
+            ProdukOutlet::where('produk_id', $produk->id_produk)->update([
+                'harga_jual' => $produk->harga_jual,
+                'harga_online' => $produk->harga_online,
+            ]);
+        } else {
+            // Pertahankan harga kustom outlet yang sudah berbeda dari harga master lama.
+            ProdukOutlet::where('produk_id', $produk->id_produk)
+                ->where('harga_jual', $hargaLama)
+                ->update(['harga_jual' => $produk->harga_jual]);
+            ProdukOutlet::where('produk_id', $produk->id_produk)
+                ->where('harga_online', $hargaOnlineLama)
+                ->update(['harga_online' => $produk->harga_online]);
+        }
 
         return redirect()->route('web.produk.index')->with('sukses', 'Menu berhasil diperbarui.');
     }
@@ -284,16 +304,16 @@ class ProdukController extends Controller
         DB::transaction(function () use ($produk, $id) {
             ResepProduk::where('produk_id', $id)->delete();
             ProdukOutlet::where('produk_id', $id)->delete();
-            
+
             // Hapus grup opsi & opsi
-            $grupIds = \App\Models\GrupOpsi::where('produk_id', $id)->pluck('id');
+            $grupIds = GrupOpsi::where('produk_id', $id)->pluck('id');
             if ($grupIds->isNotEmpty()) {
-                $opsiIds = \App\Models\OpsiProduk::whereIn('grup_id', $grupIds)->pluck('id');
+                $opsiIds = OpsiProduk::whereIn('grup_id', $grupIds)->pluck('id');
                 if ($opsiIds->isNotEmpty()) {
-                    \App\Models\OpsiBahan::whereIn('opsi_id', $opsiIds)->delete();
-                    \App\Models\OpsiProduk::whereIn('id', $opsiIds)->delete();
+                    OpsiBahan::whereIn('opsi_id', $opsiIds)->delete();
+                    OpsiProduk::whereIn('id', $opsiIds)->delete();
                 }
-                \App\Models\GrupOpsi::whereIn('id', $grupIds)->delete();
+                GrupOpsi::whereIn('id', $grupIds)->delete();
             }
 
             $produk->delete();
@@ -321,15 +341,15 @@ class ProdukController extends Controller
 
         $lama = $produk->foto;
 
-        if ($request->boolean('hapus') && !$request->hasFile('foto')) {
+        if ($request->boolean('hapus') && ! $request->hasFile('foto')) {
             $produk->update(['foto' => null]);
             FotoProduk::hapus($lama);
-            JejakAudit::catat('foto hapus', 'produk', $produk->id_produk, 'Foto menu "' . $produk->nama . '" dihapus');
+            JejakAudit::catat('foto hapus', 'produk', $produk->id_produk, 'Foto menu "'.$produk->nama.'" dihapus');
 
             return back()->with('sukses', 'Foto menu dihapus.');
         }
 
-        if (!$request->hasFile('foto')) {
+        if (! $request->hasFile('foto')) {
             return back()->with('error', 'Pilih berkas foto dulu, atau centang hapus foto.');
         }
 
@@ -340,7 +360,7 @@ class ProdukController extends Controller
 
         $produk->update(['foto' => $path]);
         FotoProduk::hapus($lama);
-        JejakAudit::catat('foto ubah', 'produk', $produk->id_produk, 'Foto menu "' . $produk->nama . '" diperbarui');
+        JejakAudit::catat('foto ubah', 'produk', $produk->id_produk, 'Foto menu "'.$produk->nama.'" diperbarui');
 
         return back()->with('sukses', 'Foto menu tersimpan.');
     }
@@ -364,7 +384,7 @@ class ProdukController extends Controller
         $kategori = KategoriProduk::findOrFail($id);
 
         $validated = $request->validate([
-            'nama' => 'required|string|max:50|unique:kategori_produk,nama,' . $id,
+            'nama' => 'required|string|max:50|unique:kategori_produk,nama,'.$id,
             'urutan' => 'nullable|integer',
         ]);
 
@@ -438,7 +458,7 @@ class ProdukController extends Controller
             'urutan' => 'nullable|integer',
         ]);
 
-        \App\Models\GrupOpsi::create([
+        GrupOpsi::create([
             'produk_id' => $id,
             'nama' => $validated['nama'],
             'tipe' => $validated['tipe'],
@@ -454,7 +474,7 @@ class ProdukController extends Controller
     {
         // Grup dicari lewat produk induknya, bukan hanya id-nya: tanpa itu,
         // alamat /produk/1/grup-opsi/9 bisa mengubah grup milik menu lain.
-        $grup = \App\Models\GrupOpsi::where('produk_id', $id)->where('id', $grupId)->firstOrFail();
+        $grup = GrupOpsi::where('produk_id', $id)->where('id', $grupId)->firstOrFail();
 
         $validated = $request->validate([
             'nama' => 'required|string|max:60',
@@ -477,7 +497,7 @@ class ProdukController extends Controller
 
     public function destroyGrupOpsi($id, $grupId)
     {
-        \App\Models\GrupOpsi::where('produk_id', $id)->where('id', $grupId)->delete();
+        GrupOpsi::where('produk_id', $id)->where('id', $grupId)->delete();
 
         return redirect()->route('web.produk.resep', $id)->with('sukses', 'Grup opsi berhasil dihapus.');
     }
@@ -503,7 +523,7 @@ class ProdukController extends Controller
         ]);
 
         DB::transaction(function () use ($grupId, $validated) {
-            $opsi = \App\Models\OpsiProduk::create([
+            $opsi = OpsiProduk::create([
                 'grup_id' => $grupId,
                 'nama' => $validated['nama'],
                 'harga_tambah' => $validated['harga_tambah'] ?? 0,
@@ -511,8 +531,8 @@ class ProdukController extends Controller
                 'aktif' => true,
             ]);
 
-            if (!empty($validated['bahan_id']) && !empty($validated['jumlah_bahan'])) {
-                \App\Models\OpsiBahan::create([
+            if (! empty($validated['bahan_id']) && ! empty($validated['jumlah_bahan'])) {
+                OpsiBahan::create([
                     'opsi_id' => $opsi->id,
                     'bahan_id' => $validated['bahan_id'],
                     'jumlah' => $validated['jumlah_bahan'],
@@ -533,8 +553,8 @@ class ProdukController extends Controller
     {
         // Opsi dicari lewat grup milik produk di alamat, supaya id opsi menu
         // lain tidak bisa diubah dari halaman resep menu ini.
-        $grupIds = \App\Models\GrupOpsi::where('produk_id', $id)->pluck('id');
-        $opsi = \App\Models\OpsiProduk::whereIn('grup_id', $grupIds)->findOrFail($opsiId);
+        $grupIds = GrupOpsi::where('produk_id', $id)->pluck('id');
+        $opsi = OpsiProduk::whereIn('grup_id', $grupIds)->findOrFail($opsiId);
 
         if ($request->filled('harga_tambah')) {
             $request->merge(['harga_tambah' => $this->cleanNumber($request->harga_tambah)]);
@@ -559,8 +579,8 @@ class ProdukController extends Controller
 
     public function destroyOpsi($id, $opsiId)
     {
-        $grupIds = \App\Models\GrupOpsi::where('produk_id', $id)->pluck('id');
-        $opsi = \App\Models\OpsiProduk::whereIn('grup_id', $grupIds)->findOrFail($opsiId);
+        $grupIds = GrupOpsi::where('produk_id', $id)->pluck('id');
+        $opsi = OpsiProduk::whereIn('grup_id', $grupIds)->findOrFail($opsiId);
 
         // OpsiBahan ikut terhapus lewat ON DELETE CASCADE dari opsi_produk.
         $opsi->delete();
@@ -574,15 +594,15 @@ class ProdukController extends Controller
      */
     public function storeOpsiBahan(Request $request, $id, $opsiId)
     {
-        $grupIds = \App\Models\GrupOpsi::where('produk_id', $id)->pluck('id');
-        $opsi = \App\Models\OpsiProduk::whereIn('grup_id', $grupIds)->findOrFail($opsiId);
+        $grupIds = GrupOpsi::where('produk_id', $id)->pluck('id');
+        $opsi = OpsiProduk::whereIn('grup_id', $grupIds)->findOrFail($opsiId);
 
         $validated = $request->validate([
             'bahan_id' => 'required|exists:bahan,id_bahan',
             'jumlah' => 'required|numeric|min:0.001',
         ]);
 
-        \App\Models\OpsiBahan::updateOrCreate(
+        OpsiBahan::updateOrCreate(
             ['opsi_id' => $opsi->id, 'bahan_id' => $validated['bahan_id']],
             ['jumlah' => $validated['jumlah']]
         );
@@ -592,10 +612,10 @@ class ProdukController extends Controller
 
     public function destroyOpsiBahan($id, $opsiId, $bahanId)
     {
-        $grupIds = \App\Models\GrupOpsi::where('produk_id', $id)->pluck('id');
-        $opsi = \App\Models\OpsiProduk::whereIn('grup_id', $grupIds)->findOrFail($opsiId);
+        $grupIds = GrupOpsi::where('produk_id', $id)->pluck('id');
+        $opsi = OpsiProduk::whereIn('grup_id', $grupIds)->findOrFail($opsiId);
 
-        \App\Models\OpsiBahan::where('opsi_id', $opsi->id)->where('bahan_id', $bahanId)->delete();
+        OpsiBahan::where('opsi_id', $opsi->id)->where('bahan_id', $bahanId)->delete();
 
         return redirect()->route('web.produk.resep', $id)->with('sukses', "Bahan dihapus dari opsi {$opsi->nama}.");
     }
@@ -653,7 +673,7 @@ class ProdukController extends Controller
             return back()->with('error', 'Produk tidak bisa menjadi komponen dari dirinya sendiri.');
         }
 
-        \App\Models\KomponenPaket::updateOrCreate(
+        KomponenPaket::updateOrCreate(
             ['paket_id' => $id, 'produk_id' => $request->produk_id],
             ['jumlah' => $request->jumlah]
         );
@@ -663,7 +683,7 @@ class ProdukController extends Controller
 
     public function destroyKomponenPaket($id, $komponenId)
     {
-        \App\Models\KomponenPaket::where('paket_id', $id)
+        KomponenPaket::where('paket_id', $id)
             ->where('produk_id', $komponenId)
             ->delete();
 

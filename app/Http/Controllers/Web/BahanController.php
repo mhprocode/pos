@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bahan;
-use App\Models\MutasiStok;
 use App\Models\Outlet;
 use App\Models\StokBahan;
 use App\Services\DatabaseProcedureService;
@@ -14,6 +13,7 @@ use App\Support\ServerTable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class BahanController extends Controller
 {
@@ -74,7 +74,7 @@ class BahanController extends Controller
     {
         $outlets = Outlet::where('aktif', true)->orderBy('nama')->pluck('nama', 'id');
 
-        return ServerTable::respond($request, function () use ($request, $outlets) {
+        return ServerTable::respond($request, function () use ($request) {
             $outletId = $this->outletTerpilih($request);
 
             $q = DB::table('v_stok_bahan as vs')
@@ -122,8 +122,11 @@ class BahanController extends Controller
                             SUM(CASE WHEN vs.status_stok = 'kurang' THEN 1 ELSE 0 END) AS kurang,
                             SUM(CASE WHEN vs.status_stok = 'aman' THEN 1 ELSE 0 END) AS aman,
                             COALESCE(SUM(b.harga_beli_terakhir * vs.jumlah_satuan_stok), 0) AS nilai_stok,
-                            COALESCE(SUM(b.harga_beli_terakhir * vs.jumlah_satuan_resep
-                                * (vs.jumlah_satuan_resep - vs.stok_minimum)), 0) AS nilai_kekurangan
+                            COALESCE(SUM(CASE
+                                WHEN vs.stok_minimum > vs.jumlah_satuan_resep
+                                THEN b.harga_beli_terakhir * ((vs.stok_minimum - vs.jumlah_satuan_resep) / GREATEST(b.konversi, 0.0001))
+                                ELSE 0
+                            END), 0) AS nilai_kekurangan
                         ");
 
                     return [
@@ -137,30 +140,30 @@ class BahanController extends Controller
                 },
                 keyColumn: 'b.id_bahan',
                 mapRow: fn ($rows) => $rows->map(fn ($r) => [
-                    'kode' => '<span class="pos-cell-code">' . e($r->kode) . '</span>',
-                    'nama' => '<span class="pos-cell-title">' . e($r->nama_bahan) . '</span>'
-                        . '<div class="pos-cell-sub">1 ' . e($r->satuan_stok) . ' = '
-                        . e(Angka::angka($r->konversi)) . ' ' . e($r->satuan_resep) . '</div>',
-                    'satuan' => '<span class="pos-badge pos-badge-neutral">' . e($r->satuan_stok) . '</span>',
-                    'harga' => '<span class="pos-cell-money">' . e(Angka::rupiah($r->harga_beli_terakhir)) . '</span>',
+                    'kode' => '<span class="pos-cell-code">'.e($r->kode).'</span>',
+                    'nama' => '<span class="pos-cell-title">'.e($r->nama_bahan).'</span>'
+                        .'<div class="pos-cell-sub">1 '.e($r->satuan_stok).' = '
+                        .e(Angka::angka($r->konversi)).' '.e($r->satuan_resep).'</div>',
+                    'satuan' => '<span class="pos-badge pos-badge-neutral">'.e($r->satuan_stok).'</span>',
+                    'harga' => '<span class="pos-cell-money">'.e(Angka::rupiah($r->harga_beli_terakhir)).'</span>',
                     // Ditampilkan dalam SATUAN STOK (kg/pcs), sama dengan kolom
                     // "Stok Saat Ini" di sebelahnya — sehingga pemilik toko bisa
                     // membandingkan minimum dan stok tanpa menghitung konversi.
-                    'minimum' => '<span class="nowrap">' . e(Angka::jumlah($this->keSatuanStok($r->stok_minimum, $r->konversi), $r->satuan_stok)) . '</span>'
+                    'minimum' => '<span class="nowrap">'.e(Angka::jumlah($this->keSatuanStok($r->stok_minimum, $r->konversi), $r->satuan_stok)).'</span>'
                         // Ditandai jelas supaya staf tahu angka ini milik outlet ini,
                         // bukan bawaan global yang berlaku di semua outlet.
-                        . ($r->minimum_khusus
+                        .($r->minimum_khusus
                             ? '<div class="pos-cell-sub"><span class="pos-badge pos-badge-info">Khusus outlet</span></div>'
                             : '<div class="pos-cell-sub">bawaan bahan</div>'),
-                    'stok' => '<span class="pos-cell-money">' . e(Angka::jumlah($r->jumlah_satuan_stok, $r->satuan_stok)) . '</span>',
-                    'status' => '<span class="pos-badge pos-badge-' . match ($r->status_stok) {
+                    'stok' => '<span class="pos-cell-money">'.e(Angka::jumlah($r->jumlah_satuan_stok, $r->satuan_stok)).'</span>',
+                    'status' => '<span class="pos-badge pos-badge-'.match ($r->status_stok) {
                         'aman' => 'positive',
                         'kurang' => 'caution',
                         default => 'negative',
-                    } . '"><i class="pos-badge-dot" aria-hidden="true"></i>'
-                        . e(ucfirst($r->status_stok)) . '</span>',
+                    }.'"><i class="pos-badge-dot" aria-hidden="true"></i>'
+                        .e(ucfirst($r->status_stok)).'</span>',
                     'aksi' => '<div class="pos-row-actions">'
-                        . '<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-edit-bahan=\'' . json_encode([
+                        .'<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-edit-bahan=\''.json_encode([
                             'id' => (int) $r->bahan_id,
                             'kode' => $r->kode,
                             'nama' => $r->nama_bahan,
@@ -174,9 +177,9 @@ class BahanController extends Controller
                             'harga_beli' => (float) $r->harga_beli_terakhir,
                             'stok' => (float) $r->jumlah_satuan_stok,
                             'satuan' => $r->satuan_stok,
-                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . '\' title="Edit bahan">'
-                        . '<i class="fa-solid fa-pen" aria-hidden="true"></i><span>Edit</span></button>'
-                        . '<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-minimum-bahan=\'' . json_encode([
+                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP).'\' title="Edit bahan">'
+                        .'<i class="fa-solid fa-pen" aria-hidden="true"></i><span>Edit</span></button>'
+                        .'<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-minimum-bahan=\''.json_encode([
                             'id' => (int) $r->bahan_id,
                             'nama' => $r->nama_bahan,
                             'satuan' => $r->satuan_stok,
@@ -184,27 +187,27 @@ class BahanController extends Controller
                             'minimum_khusus' => (bool) $r->minimum_khusus,
                             'minimum_bawaan' => $this->keSatuanStok($r->stok_minimum_bawaan, $r->konversi),
                             'stok' => (float) $r->jumlah_satuan_stok,
-                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . '\' title="Atur stok minimum di outlet ini">'
-                        . '<i class="fa-solid fa-gauge-simple-high" aria-hidden="true"></i><span>Min</span></button>'
-                        . '<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-koreksi-bahan=\'' . json_encode([
+                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP).'\' title="Atur stok minimum di outlet ini">'
+                        .'<i class="fa-solid fa-gauge-simple-high" aria-hidden="true"></i><span>Min</span></button>'
+                        .'<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-koreksi-bahan=\''.json_encode([
                             'id' => (int) $r->bahan_id,
                             'nama' => $r->nama_bahan,
                             'satuan' => $r->satuan_stok,
                             'stok' => (float) $r->jumlah_satuan_stok,
-                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . '\' title="Koreksi stok fisik">'
-                        . '<i class="fa-solid fa-ruler-horizontal" aria-hidden="true"></i><span>Koreksi</span></button>'
-                        . '<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-rusak-bahan=\'' . json_encode([
+                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP).'\' title="Koreksi stok fisik">'
+                        .'<i class="fa-solid fa-ruler-horizontal" aria-hidden="true"></i><span>Koreksi</span></button>'
+                        .'<button type="button" class="pos-btn pos-btn-secondary pos-btn-sm" data-rusak-bahan=\''.json_encode([
                             'id' => (int) $r->bahan_id,
                             'nama' => $r->nama_bahan,
                             'satuan' => $r->satuan_stok,
-                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . '\' title="Catat bahan rusak">'
-                        . '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>Rusak</span></button>'
-                        . '<form method="POST" action="' . route('web.bahan.destroy', $r->bahan_id) . '" class="m-0" data-confirm-delete="bahan &quot;' . e($r->nama_bahan) . '&quot;">'
-                        . csrf_field() . method_field('DELETE')
-                        . '<button type="submit" class="pos-btn pos-btn-danger pos-btn-sm" title="Hapus bahan" aria-label="Hapus bahan ' . e($r->nama_bahan) . '">'
-                        . '<i class="fa-regular fa-trash-can" aria-hidden="true"></i><span>Hapus</span></button>'
-                        . '</form>'
-                        . '</div>',
+                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP).'\' title="Catat bahan rusak">'
+                        .'<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>Rusak</span></button>'
+                        .'<form method="POST" action="'.route('web.bahan.destroy', $r->bahan_id).'" class="m-0" data-confirm-delete="bahan &quot;'.e($r->nama_bahan).'&quot;">'
+                        .csrf_field().method_field('DELETE')
+                        .'<button type="submit" class="pos-btn pos-btn-danger pos-btn-sm" title="Hapus bahan" aria-label="Hapus bahan '.e($r->nama_bahan).'">'
+                        .'<i class="fa-regular fa-trash-can" aria-hidden="true"></i><span>Hapus</span></button>'
+                        .'</form>'
+                        .'</div>',
                 ])->all(),
             );
         });
@@ -235,6 +238,7 @@ class BahanController extends Controller
 
         $validated['tingkat'] = 'mentah';
         $validated['aktif'] = true;
+        $validated['stok_minimum_bawaan'] = round((float) $validated['stok_minimum_bawaan'] * max(0.0001, (float) $validated['konversi']), 3);
 
         DB::transaction(function () use ($validated) {
             $bahan = Bahan::create($validated);
@@ -273,7 +277,7 @@ class BahanController extends Controller
             ->where('bahan_id', $validated['bahan_id'])
             ->first();
 
-        $stokSekarangResep = $stokRecord ? (float)$stokRecord->jumlah : 0;
+        $stokSekarangResep = $stokRecord ? (float) $stokRecord->jumlah : 0;
         $targetFisikResep = $validated['stok_fisik'] * $bahan->konversi;
         $deltaResep = $targetFisikResep - $stokSekarangResep;
 
@@ -287,7 +291,7 @@ class BahanController extends Controller
                 $validated['bahan_id'],
                 $deltaResep,
                 $user->id,
-                $validated['alasan'] . " (Koreksi fisik ke {$validated['stok_fisik']} {$bahan->satuan_stok})"
+                $validated['alasan']." (Koreksi fisik ke {$validated['stok_fisik']} {$bahan->satuan_stok})",
             ]);
 
             // Koreksi stok mengubah angka tanpa ada struk pembelanjaan. Jejak
@@ -310,7 +314,8 @@ class BahanController extends Controller
 
             return back()->with('sukses', 'Stok fisik berhasil disesuaikan.');
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error("Koreksi Stok Exception: " . $e->getMessage());
+            Log::error('Koreksi Stok Exception: '.$e->getMessage());
+
             return back()->with('error', $this->dbProc->mapErrorMessage($e));
         }
     }
@@ -338,7 +343,7 @@ class BahanController extends Controller
                 $validated['bahan_id'],
                 -$jumlahResep,
                 $user->id,
-                $validated['alasan'] . " (Bahan rusak: {$validated['jumlah']} {$bahan->satuan_stok})"
+                $validated['alasan']." (Bahan rusak: {$validated['jumlah']} {$bahan->satuan_stok})",
             ]);
 
             JejakAudit::catat(
@@ -377,8 +382,8 @@ class BahanController extends Controller
         }
 
         $validated = $request->validate([
-            'kode' => 'nullable|string|max:20|unique:bahan,kode,' . $bahan->id_bahan . ',id_bahan',
-            'nama_bahan' => 'required|string|max:100|unique:bahan,nama_bahan,' . $bahan->id_bahan . ',id_bahan',
+            'kode' => 'nullable|string|max:20|unique:bahan,kode,'.$bahan->id_bahan.',id_bahan',
+            'nama_bahan' => 'required|string|max:100|unique:bahan,nama_bahan,'.$bahan->id_bahan.',id_bahan',
             'jenis' => 'required|in:bahan,kemasan',
             'satuan_stok' => 'required|string|max:20',
             'satuan_resep' => 'required|string|max:20',
@@ -393,6 +398,7 @@ class BahanController extends Controller
         }
 
         $validated['aktif'] = $request->has('aktif') ? ($request->aktif == '1' || $request->aktif === true || $request->aktif === 'on') : $bahan->aktif;
+        $validated['stok_minimum_bawaan'] = round((float) $validated['stok_minimum_bawaan'] * max(0.0001, (float) $validated['konversi']), 3);
 
         $bahan->update($validated);
 
@@ -478,9 +484,9 @@ class BahanController extends Controller
 
         $pesan = $tersimpan === null
             ? "Stok minimum {$bahan->nama_bahan} kembali mengikuti bawaan "
-                . Angka::jumlah($bahan->stok_minimum_bawaan, $bahan->satuan_stok) . '.'
+                .Angka::jumlah($this->keSatuanStok($bahan->stok_minimum_bawaan, $bahan->konversi), $bahan->satuan_stok).'.'
             : "Stok minimum {$bahan->nama_bahan} di outlet ini disetel "
-                . Angka::jumlah($tersimpan, $bahan->satuan_stok) . '.';
+                .Angka::jumlah($nilai, $bahan->satuan_stok).'.';
 
         return back()->with('sukses', $pesan);
     }
@@ -511,8 +517,16 @@ class BahanController extends Controller
             if ($outletId > 0 && ! $request->boolean('semua')) {
                 $q->where('m.outlet_id', $outletId);
             }
-            if ($request->filled('jenis_mutasi') && in_array($request->input('jenis_mutasi'), ['masuk', 'keluar', 'koreksi', 'rusak'], true)) {
-                $q->where('m.jenis', $request->input('jenis_mutasi'));
+            $jenisMutasi = $request->input('jenis_mutasi');
+            $enumJenis = ['awal', 'pembelian', 'penjualan', 'batal_jual', 'rusak', 'selisih', 'koreksi', 'transfer_keluar', 'transfer_masuk'];
+            if ($request->filled('jenis_mutasi')) {
+                if ($jenisMutasi === 'masuk') {
+                    $q->where('m.jumlah', '>', 0);
+                } elseif ($jenisMutasi === 'keluar') {
+                    $q->where('m.jumlah', '<', 0);
+                } elseif (in_array($jenisMutasi, $enumJenis, true)) {
+                    $q->where('m.jenis', $jenisMutasi);
+                }
             }
             if ($request->filled('dari')) {
                 $q->whereDate('m.waktu', '>=', $request->input('dari'));
@@ -531,11 +545,11 @@ class BahanController extends Controller
                     3 => 'm.jumlah',
                 ],
                 countersResolver: fn (Builder $query) => (function () use ($query) {
-                    $a = ServerTable::agregat(clone $query, "
+                    $a = ServerTable::agregat(clone $query, '
                             COUNT(*) AS jumlah_mutasi,
                             COALESCE(SUM(CASE WHEN m.jumlah > 0 THEN m.jumlah ELSE 0 END), 0) AS masuk,
                             COALESCE(SUM(CASE WHEN m.jumlah < 0 THEN -m.jumlah ELSE 0 END), 0) AS keluar
-                        ");
+                        ');
 
                     return [
                         'jumlah_mutasi' => (int) $a->jumlah_mutasi,
@@ -546,16 +560,16 @@ class BahanController extends Controller
                 })(),
                 keyColumn: 'm.id',
                 mapRow: fn ($rows) => $rows->map(fn ($r) => [
-                    'waktu' => '<span class="pos-cell-title nowrap">' . e(Angka::tanggal($r->waktu)) . '</span>'
-                        . '<div class="pos-cell-sub">' . e(Angka::jam($r->waktu)) . '</div>',
-                    'bahan' => '<span class="pos-cell-title">' . e($r->nama_bahan) . '</span>'
-                        . '<div class="pos-cell-sub">' . e($r->kode) . '</div>',
-                    'jenis' => '<span class="pos-badge pos-badge-' . (($r->jumlah ?? 0) > 0 ? 'positive' : 'negative') . '">'
-                        . e(ucfirst((string) $r->jenis)) . '</span>',
+                    'waktu' => '<span class="pos-cell-title nowrap">'.e(Angka::tanggal($r->waktu)).'</span>'
+                        .'<div class="pos-cell-sub">'.e(Angka::jam($r->waktu)).'</div>',
+                    'bahan' => '<span class="pos-cell-title">'.e($r->nama_bahan).'</span>'
+                        .'<div class="pos-cell-sub">'.e($r->kode).'</div>',
+                    'jenis' => '<span class="pos-badge pos-badge-'.(($r->jumlah ?? 0) > 0 ? 'positive' : 'negative').'">'
+                        .e(ucfirst((string) $r->jenis)).'</span>',
                     'jumlah' => '<span class="pos-cell-money">'
-                        . e(Angka::jumlah((float) $r->jumlah, null, 2)) . '</span>',
-                    'saldo' => '<span class="pos-cell-money">' . e(Angka::jumlah((float) $r->saldo_setelah, null, 2)) . '</span>',
-                    'catatan' => '<span class="text-xs">' . e($r->catatan ?: '-') . '</span>',
+                        .e(Angka::jumlah((float) $r->jumlah, null, 2)).'</span>',
+                    'saldo' => '<span class="pos-cell-money">'.e(Angka::jumlah((float) $r->saldo_setelah, null, 2)).'</span>',
+                    'catatan' => '<span class="text-xs">'.e($r->catatan ?: '-').'</span>',
                 ])->all(),
             );
         });

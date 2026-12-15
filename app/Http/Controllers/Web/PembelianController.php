@@ -7,6 +7,7 @@ use App\Models\Bahan;
 use App\Models\Outlet;
 use App\Models\Pembelian;
 use App\Models\PembelianItem;
+use App\Models\Supplier;
 use App\Services\DatabaseProcedureService;
 use App\Support\Angka;
 use App\Support\ServerTable;
@@ -84,31 +85,31 @@ class PembelianController extends Controller
                 },
                 keyColumn: 'p.id',
                 mapRow: fn ($rows) => $rows->map(fn ($r) => [
-                    'tanggal' => '<span class="pos-cell-title nowrap">' . e(Angka::tanggal($r->tanggal)) . '</span>'
-                        . '<div class="pos-cell-sub">' . e($r->no_faktur ?: 'Tanpa faktur') . '</div>',
-                    'supplier' => '<span class="pos-cell-title">' . e($r->nama_supplier ?: '-') . '</span>'
-                        . '<div class="pos-cell-sub">' . e(Angka::angka($r->jumlah_item)) . ' jenis bahan</div>',
-                    'outlet' => '<span class="nowrap">' . e($r->outlet_nama ?: '-') . '</span>',
-                    'total' => '<span class="pos-cell-money">' . e(Angka::rupiah($r->total)) . '</span>',
-                    'status' => '<span class="pos-badge pos-badge-' . match ($r->status) {
+                    'tanggal' => '<span class="pos-cell-title nowrap">'.e(Angka::tanggal($r->tanggal)).'</span>'
+                        .'<div class="pos-cell-sub">'.e($r->no_faktur ?: 'Tanpa faktur').'</div>',
+                    'supplier' => '<span class="pos-cell-title">'.e($r->nama_supplier ?: '-').'</span>'
+                        .'<div class="pos-cell-sub">'.e(Angka::angka($r->jumlah_item)).' jenis bahan</div>',
+                    'outlet' => '<span class="nowrap">'.e($r->outlet_nama ?: '-').'</span>',
+                    'total' => '<span class="pos-cell-money">'.e(Angka::rupiah($r->total)).'</span>',
+                    'status' => '<span class="pos-badge pos-badge-'.match ($r->status) {
                         'diterima' => 'positive',
                         'draft' => 'caution',
                         default => 'negative',
-                    } . '"><i class="pos-badge-dot" aria-hidden="true"></i>'
-                        . e(match ($r->status) {
+                    }.'"><i class="pos-badge-dot" aria-hidden="true"></i>'
+                        .e(match ($r->status) {
                             'diterima' => 'Diterima',
                             'draft' => 'Draf',
                             'batal' => 'Dibatalkan',
                             default => ucfirst((string) $r->status),
-                        }) . '</span>',
+                        }).'</span>',
                     'aksi' => '<div class="pos-row-actions">'
-                        . '<a class="pos-btn pos-btn-secondary pos-btn-sm" href="' . route('web.pembelian.show', $r->id) . '">'
-                        . '<i class="fa-solid fa-eye" aria-hidden="true"></i> Detail</a>'
-                        . ($r->status === 'draft'
-                            ? '<a class="pos-btn pos-btn-secondary pos-btn-sm" href="' . route('web.pembelian.edit', $r->id) . '" title="Ubah draft">'
-                                . '<i class="fa-solid fa-pen" aria-hidden="true"></i> Ubah</a>'
+                        .'<a class="pos-btn pos-btn-secondary pos-btn-sm" href="'.route('web.pembelian.show', $r->id).'">'
+                        .'<i class="fa-solid fa-eye" aria-hidden="true"></i> Detail</a>'
+                        .($r->status === 'draft'
+                            ? '<a class="pos-btn pos-btn-secondary pos-btn-sm" href="'.route('web.pembelian.edit', $r->id).'" title="Ubah draft">'
+                                .'<i class="fa-solid fa-pen" aria-hidden="true"></i> Ubah</a>'
                             : '')
-                        . '</div>',
+                        .'</div>',
                 ])->all(),
             );
         });
@@ -118,7 +119,7 @@ class PembelianController extends Controller
     {
         $outlets = Outlet::where('aktif', true)->orderBy('nama')->get();
         $bahanList = Bahan::where('aktif', true)->orderBy('nama_bahan')->get();
-        $suppliers = \App\Models\Supplier::where('aktif', true)->orderBy('nama')->get();
+        $suppliers = Supplier::where('aktif', true)->orderBy('nama')->get();
 
         return view('pembelian.create', compact('outlets', 'bahanList', 'suppliers'));
     }
@@ -191,12 +192,12 @@ class PembelianController extends Controller
         // Tanpa itu, baris lama muncul sebagai pilihan kosong dan angkanya tidak
         // bisa diperbaiki — padahal inilah satu-satunya tempat memperbaikinya.
         $bahanList = Bahan::where(function ($q) use ($pembelian) {
-                $q->where('aktif', true)
-                    ->orWhereIn('id_bahan', $pembelian->items->pluck('bahan_id')->all());
-            })
+            $q->where('aktif', true)
+                ->orWhereIn('id_bahan', $pembelian->items->pluck('bahan_id')->all());
+        })
             ->orderBy('nama_bahan')
             ->get();
-        $suppliers = \App\Models\Supplier::where('aktif', true)->orderBy('nama')->get();
+        $suppliers = Supplier::where('aktif', true)->orderBy('nama')->get();
 
         return view('pembelian.create', compact('outlets', 'bahanList', 'pembelian', 'suppliers'));
     }
@@ -249,6 +250,22 @@ class PembelianController extends Controller
     /** Aturan validasi pembelian draft — dipakai store dan update. */
     private function validasi(Request $request): array
     {
+        $items = $request->input('items');
+        if (is_array($items)) {
+            foreach ($items as $i => $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+                if (array_key_exists('jumlah', $item)) {
+                    $items[$i]['jumlah'] = $this->cleanDecimal($item['jumlah']);
+                }
+                if (array_key_exists('harga_satuan', $item)) {
+                    $items[$i]['harga_satuan'] = $this->cleanNumber($item['harga_satuan']);
+                }
+            }
+            $request->merge(['items' => $items]);
+        }
+
         return $request->validate([
             'outlet_id' => 'required|exists:outlet,id',
             'supplier_id' => 'nullable|exists:supplier,id',
@@ -269,10 +286,11 @@ class PembelianController extends Controller
      */
     private function sinkronSupplier(array &$validated): ?int
     {
-        if (!empty($validated['supplier_id'])) {
-            $sup = \App\Models\Supplier::find($validated['supplier_id']);
+        if (! empty($validated['supplier_id'])) {
+            $sup = Supplier::find($validated['supplier_id']);
             if ($sup) {
                 $validated['nama_supplier'] = $sup->nama;
+
                 return $sup->id;
             }
         }
@@ -280,7 +298,7 @@ class PembelianController extends Controller
         if ($nama === '') {
             return null;
         }
-        $sup = \App\Models\Supplier::firstOrCreate(['nama' => $nama], ['aktif' => true]);
+        $sup = Supplier::firstOrCreate(['nama' => $nama], ['aktif' => true]);
         $validated['nama_supplier'] = $sup->nama;
 
         return $sup->id;
@@ -296,7 +314,7 @@ class PembelianController extends Controller
         }
 
         try {
-            DB::statement("CALL sp_terima_pembelian(?, ?)", [$pembelian->id, $user->id]);
+            DB::statement('CALL sp_terima_pembelian(?, ?)', [$pembelian->id, $user->id]);
 
             return redirect()->route('web.pembelian.show', $pembelian->id)
                 ->with('sukses', 'Pembelian berhasil diterima! Stok bahan telah bertambah secara otomatis.');
